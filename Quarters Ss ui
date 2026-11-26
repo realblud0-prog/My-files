@@ -1,0 +1,1008 @@
+--==================================================
+-- QUARTER SS
+--==================================================
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local Lighting = game:GetService("Lighting")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local Player = Players.LocalPlayer
+local PlayerGui = Player:WaitForChild("PlayerGui")
+
+local Old = PlayerGui:FindFirstChild("QuarterSS")
+if Old then Old:Destroy() end
+
+local C = {
+    Background = Color3.fromRGB(14,14,14),
+    Panel = Color3.fromRGB(21,20,19),
+    Card = Color3.fromRGB(29,27,25),
+    Hover = Color3.fromRGB(44,37,32),
+    Accent = Color3.fromRGB(177,91,48),
+    White = Color3.fromRGB(238,235,230),
+    Muted = Color3.fromRGB(151,143,135),
+    Border = Color3.fromRGB(65,55,47),
+    Green = Color3.fromRGB(105,183,132)
+}
+
+local DefaultAccent = C.Accent
+
+local ICONS = {
+    Home = "130068439240504",
+    Executor = "140076833387955",
+    Library = "9405930424",
+    Players = "17415913624",
+    Settings = "7059346373",
+
+    Execute = "127467405552658",
+    Clear = "91610802455390",
+    Reset = "86604833779310",
+    R6 = "7992557358"
+}
+
+local function tween(obj,time,props)
+    local t = TweenService:Create(
+        obj,
+        TweenInfo.new(time,Enum.EasingStyle.Quart,
+            Enum.EasingDirection.Out),
+        props
+    )
+    t:Play()
+    return t
+end
+
+local function make(class,props,parent)
+    local obj = Instance.new(class)
+    for k,v in pairs(props) do
+        obj[k] = v
+    end
+    obj.Parent = parent
+    return obj
+end
+
+local function round(obj,radius)
+    local c = Instance.new("UICorner")
+    c.CornerRadius = UDim.new(0,radius)
+    c.Parent = obj
+end
+
+local function outline(obj,transparency)
+    local s = Instance.new("UIStroke")
+    s.Color = C.Border
+    s.Transparency = transparency or 0.4
+    s.Thickness = 1
+    s.Parent = obj
+end
+
+-- Live Gradient Function
+local function applyLiveGradient(obj, color1, color2, speed)
+    local grad = Instance.new("UIGradient")
+    grad.Color = ColorSequence.new({
+        ColorSequenceKeypoint.new(0, color1),
+        ColorSequenceKeypoint.new(1, color2)
+    })
+    grad.Parent = obj
+    
+    task.spawn(function()
+        local t = 0
+        while obj.Parent do
+            t = t + (speed or 0.02)
+            grad.Offset = Vector2.new(math.sin(t) * 0.5, 0)
+            task.wait(0.016) -- ~60fps
+        end
+    end)
+end
+
+local GUI = make("ScreenGui",{
+    Name = "QuarterSS",
+    ResetOnSpawn = false,
+    IgnoreGuiInset = true,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+},PlayerGui)
+
+local Blur = Lighting:FindFirstChild("QuarterSSBlur")
+if Blur then Blur:Destroy() end
+
+Blur = make("BlurEffect",{
+    Name = "QuarterSSBlur",
+    Size = 0
+},Lighting)
+
+-- MAIN WINDOW
+local Main = make("Frame",{
+    Name = "Main",
+    AnchorPoint = Vector2.new(0.5,0.5),
+    Position = UDim2.fromScale(0.5,0.5),
+    Size = UDim2.new(0.9,0,0.76,0),
+    BackgroundColor3 = C.Background,
+    BorderSizePixel = 0,
+    Visible = false,
+    ClipsDescendants = false
+},GUI)
+
+round(Main,13)
+outline(Main,0.2)
+
+-- Apply Live Gradient to Main Window Background
+applyLiveGradient(Main, Color3.fromRGB(18, 18, 18), Color3.fromRGB(10, 10, 10), 0.015)
+
+make("UISizeConstraint",{
+    MinSize = Vector2.new(310,370),
+    MaxSize = Vector2.new(760,540)
+},Main)
+
+local MainScale = make("UIScale",{
+    Scale = 0.94
+},Main)
+
+-- MINIMIZED ICON
+local Mini = make("TextButton",{
+    Size = UDim2.fromOffset(53,53),
+    Position = UDim2.new(0.04,0,0.55,0),
+    BackgroundColor3 = C.Card,
+    Text = "Q",
+    TextColor3 = C.White,
+    TextSize = 25,
+    Font = Enum.Font.MontserratBold,
+    AutoButtonColor = false
+},GUI)
+
+round(Mini,14)
+outline(Mini,0.2)
+applyLiveGradient(Mini, Color3.fromRGB(40, 40, 45), Color3.fromRGB(20, 20, 20), 0.02)
+
+-- HEADER
+local Header = make("Frame",{
+    Position = UDim2.fromOffset(10,10),
+    Size = UDim2.new(1,-20,0,75),
+    BackgroundColor3 = C.Panel,
+    BorderSizePixel = 0
+},Main)
+
+round(Header,11)
+
+-- Apply Live Gradient to Header
+applyLiveGradient(Header, Color3.fromRGB(35, 30, 40), Color3.fromRGB(15, 15, 18), 0.025)
+
+make("TextLabel",{
+    Position = UDim2.fromOffset(18,12),
+    Size = UDim2.new(1,-100,0,27),
+    BackgroundTransparency = 1,
+    Text = "QUARTER SS",
+    TextColor3 = C.White,
+    TextSize = 19,
+    Font = Enum.Font.MontserratBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+},Header)
+
+make("TextLabel",{
+    Position = UDim2.fromOffset(19,40),
+    Size = UDim2.new(1,-100,0,18),
+    BackgroundTransparency = 1,
+    Text = "EXECUTOR INTERFACE",
+    TextColor3 = C.Muted,
+    TextSize = 10,
+    Font = Enum.Font.MontserratMedium,
+    TextXAlignment = Enum.TextXAlignment.Left
+},Header)
+
+local Status = make("TextLabel",{
+    AnchorPoint = Vector2.new(1,0.5),
+    Position = UDim2.new(1,-15,0.5,0),
+    Size = UDim2.fromOffset(65,25),
+    BackgroundColor3 = Color3.fromRGB(34,49,38),
+    Text = "● ONLINE",
+    TextColor3 = C.Green,
+    TextSize = 9,
+    Font = Enum.Font.MontserratBold
+},Header)
+
+round(Status,6)
+
+local MinButton = make("TextButton",{
+    Position = UDim2.new(1,-43,0,15),
+    Size = UDim2.fromOffset(28,28),
+    BackgroundColor3 = C.Card,
+    Text = "−",
+    TextColor3 = C.White,
+    TextSize = 19,
+    Font = Enum.Font.MontserratBold,
+    AutoButtonColor = false
+},Header)
+
+round(MinButton,7)
+
+-- SIDEBAR
+local Sidebar = make("Frame",{
+    Position = UDim2.new(0,10,0,105),
+    Size = UDim2.new(0,48,1,-120),
+    BackgroundColor3 = C.Card,
+    BorderSizePixel = 0
+},Main)
+
+round(Sidebar,11)
+outline(Sidebar,0.4)
+applyLiveGradient(Sidebar, Color3.fromRGB(25, 25, 28), Color3.fromRGB(15, 15, 15), 0.018)
+
+make("UIListLayout",{
+    Padding = UDim.new(0,9),
+    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+    SortOrder = Enum.SortOrder.LayoutOrder
+},Sidebar)
+
+make("UIPadding",{
+    PaddingTop = UDim.new(0,10)
+},Sidebar)
+
+-- CONTENT
+local Content = make("Frame",{
+    Position = UDim2.new(0,68,0,95),
+    Size = UDim2.new(1,-80,1,-105),
+    BackgroundTransparency = 1,
+    ClipsDescendants = true
+},Main)
+
+local Pages = {}
+local NavButtons = {}
+local Selected
+
+local function newPage(name)
+    local page = make("Frame",{
+        Name = name,
+        Size = UDim2.fromScale(1,1),
+        BackgroundTransparency = 1,
+        Visible = false
+    },Content)
+
+    Pages[name] = page
+    return page
+end
+
+local function switchPage(name)
+    if Selected == name then return end
+
+    for _,page in pairs(Pages) do
+        page.Visible = false
+    end
+
+    Selected = name
+    local page = Pages[name]
+    page.Visible = true
+    page.Position = UDim2.fromOffset(6,0)
+
+    tween(page,0.22,{
+        Position = UDim2.fromOffset(0,0)
+    })
+
+    for tabName,button in pairs(NavButtons) do
+        local active = tabName == name
+
+        tween(button,0.18,{
+            BackgroundColor3 = active and C.Hover or C.Card
+        })
+
+        local icon = button:FindFirstChild("Icon")
+        if icon then
+            tween(icon,0.18,{
+                ImageColor3 = active and C.White or C.Muted
+            })
+        end
+    end
+end
+
+local function createIcon(parent,assetId,size)
+    return make("ImageLabel",{
+        Name = "Icon",
+        AnchorPoint = Vector2.new(0.5,0.5),
+        Position = UDim2.fromScale(0.5,0.5),
+        Size = UDim2.fromOffset(size or 24,size or 24),
+        BackgroundTransparency = 1,
+        Image = "rbxassetid://"..assetId,
+        ImageColor3 = C.White,
+        ScaleType = Enum.ScaleType.Fit
+    },parent)
+end
+
+local function newTab(name,assetId,order)
+    local button = make("ImageButton",{
+        Name = name,
+        Size = UDim2.fromOffset(40,40),
+        BackgroundColor3 = C.Card,
+        AutoButtonColor = false,
+        LayoutOrder = order
+    },Sidebar)
+
+    round(button,9)
+    createIcon(button,assetId,24)
+
+    NavButtons[name] = button
+
+    button.MouseButton1Click:Connect(function()
+        switchPage(name)
+    end)
+
+    button.MouseEnter:Connect(function()
+        tween(button,0.15,{
+            BackgroundColor3 = C.Hover
+        })
+    end)
+
+    button.MouseLeave:Connect(function()
+        tween(button,0.15,{
+            BackgroundColor3 =
+                Selected == name and C.Hover or C.Card
+        })
+    end)
+
+    return button
+end
+
+-- PAGES
+local Home = newPage("Home")
+local Executor = newPage("Executor")
+local Library = newPage("Library")
+local PlayersPage = newPage("Players")
+local Settings = newPage("Settings")
+
+newTab("Home",ICONS.Home,1)
+newTab("Executor",ICONS.Executor,2)
+newTab("Library",ICONS.Library,3)
+newTab("Players",ICONS.Players,4)
+newTab("Settings",ICONS.Settings,5)
+
+-- COMPONENTS
+local function label(parent,text,size,color,height)
+    return make("TextLabel",{
+        Size = UDim2.new(1,0,0,height or 24),
+        BackgroundTransparency = 1,
+        Text = text,
+        TextColor3 = color or C.White,
+        TextSize = size or 12,
+        Font = Enum.Font.MontserratMedium,
+        TextXAlignment = Enum.TextXAlignment.Left
+    },parent)
+end
+
+local function card(parent,height)
+    local frame = make("Frame",{
+        Size = UDim2.new(1,0,0,height),
+        BackgroundColor3 = C.Panel,
+        BorderSizePixel = 0
+    },parent)
+
+    round(frame,10)
+    outline(frame,0.5)
+    return frame
+end
+
+local function toast(message)
+    local notification = make("TextLabel",{
+        AnchorPoint = Vector2.new(1,0),
+        Position = UDim2.new(1,250,0,15),
+        Size = UDim2.fromOffset(230,42),
+        BackgroundColor3 = C.Card,
+        Text = "  "..message,
+        TextColor3 = C.White,
+        TextSize = 11,
+        Font = Enum.Font.MontserratMedium,
+        TextXAlignment = Enum.TextXAlignment.Left
+    },GUI)
+
+    round(notification,9)
+    outline(notification,0.3)
+
+    tween(notification,0.3,{
+        Position = UDim2.new(1,-12,0,15)
+    })
+
+    task.delay(2,function()
+        if notification.Parent then
+            tween(notification,0.25,{
+                Position = UDim2.new(1,250,0,15)
+            })
+            task.wait(0.3)
+            notification:Destroy()
+        end
+    end)
+end
+
+-- HOME
+label(Home,"Welcome back.",20,C.White,32)
+label(Home,"Quarter SS environment",11,C.Muted,25).Position =
+    UDim2.fromOffset(0,30)
+
+local HomeCard = card(Home,100)
+HomeCard.Position = UDim2.fromOffset(0,65)
+
+label(HomeCard,"SYSTEM OVERVIEW",10,C.Muted,20).Position =
+    UDim2.fromOffset(14,12)
+
+label(HomeCard,"Environment ready",16,C.White,25).Position =
+    UDim2.fromOffset(14,38)
+
+label(HomeCard,"All systems initialized",10,C.Muted,20).Position =
+    UDim2.fromOffset(14,66)
+
+local Metrics = card(Home,85)
+Metrics.Position = UDim2.fromOffset(0,176)
+
+label(Metrics,"GAME METRICS",10,C.Muted,18).Position =
+    UDim2.fromOffset(13,8)
+
+local MetricsText = label(Metrics,"0 Players",16,C.White,28)
+MetricsText.Position = UDim2.fromOffset(13,36)
+
+local function updateMetrics()
+    MetricsText.Text = #Players:GetPlayers().." Players"
+end
+
+Players.PlayerAdded:Connect(updateMetrics)
+Players.PlayerRemoving:Connect(updateMetrics)
+
+-- EXECUTOR
+label(Executor,"Executor",19,C.White,30)
+label(Executor,"Code editor",10,C.Muted,20).Position =
+    UDim2.fromOffset(0,27)
+
+local EditorCard = card(Executor,235)
+EditorCard.Position = UDim2.fromOffset(0,58)
+
+label(EditorCard,"EDITOR",10,C.Muted,20).Position =
+    UDim2.fromOffset(13,9)
+
+local Editor = make("TextBox",{
+    Position = UDim2.fromOffset(12,36),
+    Size = UDim2.new(1,-24,1,-48),
+    BackgroundColor3 = Color3.fromRGB(13,12,11),
+    TextColor3 = C.White,
+    PlaceholderText = "-- Enter text here",
+    PlaceholderColor3 = C.Muted,
+    Text = 'print("Hello, World!")',
+    TextSize = 12,
+    Font = Enum.Font.Code,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    TextYAlignment = Enum.TextYAlignment.Top,
+    TextWrapped = false,
+    MultiLine = true,
+    ClearTextOnFocus = false
+},EditorCard)
+
+round(Editor,7)
+outline(Editor,0.35)
+
+local Buttons = make("Frame",{
+    Position = UDim2.new(0,0,1,-47),
+    Size = UDim2.new(1,0,0,40),
+    BackgroundTransparency = 1
+},Executor)
+
+make("UIListLayout",{
+    FillDirection = Enum.FillDirection.Horizontal,
+    HorizontalAlignment = Enum.HorizontalAlignment.Center,
+    Padding = UDim.new(0,8)
+},Buttons)
+
+local function iconButton(assetId,callback)
+    local button = make("ImageButton",{
+        Size = UDim2.fromOffset(43,37),
+        BackgroundColor3 = C.Card,
+        AutoButtonColor = false
+    },Buttons)
+
+    round(button,8)
+    outline(button,0.6)
+    createIcon(button,assetId,23)
+
+    button.MouseEnter:Connect(function()
+        tween(button,0.15,{
+            BackgroundColor3 = C.Hover
+        })
+    end)
+
+    button.MouseLeave:Connect(function()
+        tween(button,0.15,{
+            BackgroundColor3 = C.Card
+        })
+    end)
+
+    button.MouseButton1Click:Connect(function()
+        tween(button,0.1,{
+            BackgroundColor3 = C.Accent
+        })
+
+        task.delay(0.15,function()
+            if button.Parent then
+                tween(button,0.18,{
+                    BackgroundColor3 = C.Card
+                })
+            end
+        end)
+
+        callback()
+    end)
+
+    return button
+end
+
+iconButton(ICONS.Execute,function()
+    toast("Execute selected")
+end)
+
+iconButton(ICONS.Clear,function()
+    Editor.Text = ""
+    toast("Editor cleared")
+end)
+
+iconButton(ICONS.Reset,function()
+    toast("Reset selected")
+end)
+
+iconButton(ICONS.R6,function()
+    toast("R6 selected")
+end)
+
+-- SCRIPT LIBRARY
+label(Library,"Script Library",20,C.White,30)
+label(Library,"Select an available entry.",10,C.Muted,22).Position =
+    UDim2.fromOffset(0,28)
+
+local Search = make("Frame",{
+    Position = UDim2.fromOffset(0,58),
+    Size = UDim2.new(1,0,0,43),
+    BackgroundColor3 = C.Card,
+    BorderSizePixel = 0
+},Library)
+
+round(Search,11)
+outline(Search,0.4)
+
+local SearchInput = make("TextBox",{
+    Position = UDim2.fromOffset(13,0),
+    Size = UDim2.new(1,-25,1,0),
+    BackgroundTransparency = 1,
+    Text = "",
+    PlaceholderText = "Search for scripts...",
+    PlaceholderColor3 = C.Muted,
+    TextColor3 = C.White,
+    TextSize = 11,
+    Font = Enum.Font.MontserratMedium,
+    TextXAlignment = Enum.TextXAlignment.Left,
+    ClearTextOnFocus = false
+},Search)
+
+local Scroll = make("ScrollingFrame",{
+    Name = "LibraryScroll",
+    Position = UDim2.fromOffset(0,112),
+    Size = UDim2.new(1,0,1,-115),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = C.Accent,
+    CanvasSize = UDim2.new(0,0,0,0),
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    ScrollingDirection = Enum.ScrollingDirection.Y
+},Library)
+
+make("UIListLayout",{
+    Padding = UDim.new(0,9),
+    SortOrder = Enum.SortOrder.LayoutOrder
+},Scroll)
+
+make("UIPadding",{
+    PaddingTop = UDim.new(0,3),
+    PaddingBottom = UDim.new(0,10),
+    PaddingLeft = UDim.new(0,2),
+    PaddingRight = UDim.new(0,5)
+},Scroll)
+
+local ScriptEntries = {
+    {name="Aureate",r6=true},
+    {name="solemn vow",r6=true},
+    {name="Void Laser Cannon",r6=true},
+    {name="Blood Warrior",r6=true},
+    {name="Motorcycle",r6=false},
+    {name="The Incendiary",r6=true},
+    {name="Attack Dogs",r6=false},
+    {name="Visual Test",r6=false},
+    {name="Character Showcase",r6=true},
+    {name="Animation Preview",r6=false},
+    {name="Interface Demo",r6=false}
+}
+
+local EntryButtons = {}
+
+for index,data in ipairs(ScriptEntries) do
+    local Entry = make("TextButton",{
+        Name = "Entry_"..index,
+        Size = UDim2.new(1,0,0,47),
+        BackgroundColor3 = C.Card,
+        Text = "",
+        AutoButtonColor = false,
+        LayoutOrder = index
+    },Scroll)
+
+    round(Entry,10)
+    outline(Entry,0.7)
+
+    label(Entry,data.name,12,C.White,47).Position =
+        UDim2.fromOffset(15,0)
+
+    if data.r6 then
+        local R6 = label(Entry,"R6 Required",10,C.Muted,47)
+        R6.Size = UDim2.fromOffset(90,47)
+        R6.Position = UDim2.new(1,-100,0,0)
+        R6.TextXAlignment = Enum.TextXAlignment.Right
+    end
+
+    Entry.MouseEnter:Connect(function()
+        tween(Entry,0.15,{
+            BackgroundColor3 = C.Hover
+        })
+    end)
+
+    Entry.MouseLeave:Connect(function()
+        tween(Entry,0.15,{
+            BackgroundColor3 = C.Card
+        })
+    end)
+
+    Entry.MouseButton1Click:Connect(function()
+        Editor.Text = '-- '..data.name..
+            '\nprint("Selected: '..data.name..'")'
+
+        toast(data.name.." selected")
+        switchPage("Executor")
+    end)
+
+    EntryButtons[index] = {
+        button = Entry,
+        name = data.name:lower()
+    }
+end
+
+SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
+    local query = SearchInput.Text:lower()
+
+    for _,entry in ipairs(EntryButtons) do
+        entry.button.Visible =
+            entry.name:find(query,1,true) ~= nil
+    end
+end)
+
+-- PLAYERS
+label(PlayersPage,"Player Overview",19,C.White,30)
+label(PlayersPage,"Players currently in game",10,C.Muted,20).Position =
+    UDim2.fromOffset(0,27)
+
+local PlayerScroll = make("ScrollingFrame",{
+    Name = "PlayerScroll",
+    Position = UDim2.fromOffset(0,55),
+    Size = UDim2.new(1,0,0,145),
+    BackgroundTransparency = 1,
+    BorderSizePixel = 0,
+    ScrollBarThickness = 3,
+    ScrollBarImageColor3 = C.Accent,
+    AutomaticCanvasSize = Enum.AutomaticSize.Y,
+    CanvasSize = UDim2.new(0,0,0,0),
+    ScrollingDirection = Enum.ScrollingDirection.Y
+},PlayersPage)
+
+make("UIListLayout",{
+    Padding = UDim.new(0,7),
+    SortOrder = Enum.SortOrder.LayoutOrder
+},PlayerScroll)
+
+local SelectedPlayer = nil
+
+local SelectedCard = card(PlayersPage,43)
+SelectedCard.Position = UDim2.new(0,0,0,210)
+
+local SelectedLabel = label(
+    SelectedCard,
+    "Selected: None",
+    11,
+    C.White,
+    43
+)
+SelectedLabel.Position = UDim2.fromOffset(12,0)
+
+local ActionFrame = make("Frame",{
+    Position = UDim2.new(0,0,0,265),
+    Size = UDim2.new(1,0,0,90),
+    BackgroundTransparency = 1
+},PlayersPage)
+
+local ActionNames = {
+    "Kill",
+    "Kick",
+    "Bring",
+    "Teleport",
+    "Fling"
+}
+
+local function selectPlayer(player)
+    SelectedPlayer = player
+    SelectedLabel.Text = "Selected: "..player.Name
+end
+
+local function refreshPlayers()
+    for _,child in ipairs(PlayerScroll:GetChildren()) do
+        if child:IsA("Frame") then
+            child:Destroy()
+        end
+    end
+
+    for index,player in ipairs(Players:GetPlayers()) do
+        local row = make("Frame",{
+            Name = "Player_"..player.UserId,
+            Size = UDim2.new(1,-5,0,42),
+            BackgroundColor3 = C.Card,
+            BorderSizePixel = 0,
+            LayoutOrder = index
+        },PlayerScroll)
+
+        round(row,8)
+
+        local selectButton = make("TextButton",{
+            Size = UDim2.new(1,0,1,0),
+            BackgroundTransparency = 1,
+            Text = player.DisplayName.."  @"..player.Name,
+            TextColor3 = C.White,
+            TextSize = 11,
+            Font = Enum.Font.MontserratMedium,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            AutoButtonColor = false
+        },row)
+
+        make("UIPadding",{
+            PaddingLeft = UDim.new(0,12)
+        },selectButton)
+
+        selectButton.MouseButton1Click:Connect(function()
+            selectPlayer(player)
+        end)
+    end
+
+    if SelectedPlayer and not SelectedPlayer.Parent then
+        SelectedPlayer = nil
+        SelectedLabel.Text = "Selected: None"
+    end
+end
+
+for index,name in ipairs(ActionNames) do
+    local column = (index-1)%3
+    local row = math.floor((index-1)/3)
+
+    local action = make("TextButton",{
+        Position = UDim2.fromOffset(
+            column*85,
+            row*42
+        ),
+        Size = UDim2.fromOffset(78,35),
+        BackgroundColor3 = C.Card,
+        Text = name,
+        TextColor3 = C.White,
+        TextSize = 10,
+        Font = Enum.Font.MontserratBold,
+        AutoButtonColor = false
+    },ActionFrame)
+
+    round(action,8)
+    outline(action,0.5)
+
+    action.MouseEnter:Connect(function()
+        tween(action,0.15,{
+            BackgroundColor3 = C.Hover
+        })
+    end)
+
+    action.MouseLeave:Connect(function()
+        tween(action,0.15,{
+            BackgroundColor3 = C.Card
+        })
+    end)
+
+    action.MouseButton1Click:Connect(function()
+        if not SelectedPlayer then
+            toast("Select a player first")
+            return
+        end
+
+        tween(action,0.12,{
+            BackgroundColor3 = C.Accent
+        })
+
+        task.delay(0.2,function()
+            if action.Parent then
+                tween(action,0.15,{
+                    BackgroundColor3 = C.Card
+                })
+            end
+        end)
+
+        toast(name.." selected: "..SelectedPlayer.Name)
+    end)
+end
+
+Players.PlayerAdded:Connect(refreshPlayers)
+Players.PlayerRemoving:Connect(refreshPlayers)
+
+refreshPlayers()
+updateMetrics()
+
+-- SETTINGS
+label(Settings,"Preferences",19,C.White,30)
+label(Settings,"Interface appearance",10,C.Muted,20).Position =
+    UDim2.fromOffset(0,27)
+
+local ColorCard = card(Settings,155)
+ColorCard.Position = UDim2.fromOffset(0,58)
+
+label(ColorCard,"INTERFACE COLOR",11,C.White,25).Position = UDim2.fromOffset(13,10)
+
+local ColorOptions = {
+    {Name="Blue",Color=Color3.fromRGB(57,133,255)},
+    {Name="Purple",Color=Color3.fromRGB(146,91,255)},
+    {Name="Red",Color=Color3.fromRGB(240,68,68)},
+    {Name="Green",Color=Color3.fromRGB(40,184,120)},
+    {Name="Cyan",Color=Color3.fromRGB(32,197,216)},
+    {Name="Pink",Color=Color3.fromRGB(230,92,169)},
+    {Name="Orange",Color=Color3.fromRGB(242,138,54)},
+    {Name="Brown",Color=Color3.fromRGB(177,91,48)}
+}
+
+local ColorButtons = {}
+
+local function applyColor(color)
+    C.Accent = color
+
+    C.Hover = Color3.new(
+        color.R*0.27,
+        color.G*0.27,
+        color.B*0.27
+    )
+
+    for tabName,button in pairs(NavButtons) do
+        local active = tabName == Selected
+
+        tween(button,0.2,{
+            BackgroundColor3 = active and C.Hover or C.Card
+        })
+    end
+
+    for _,object in ipairs(GUI:GetDescendants()) do
+        if object:IsA("ScrollingFrame") then
+            object.ScrollBarImageColor3 = color
+        end
+    end
+
+    for _,button in ipairs(ColorButtons) do
+        local stroke = button:FindFirstChildOfClass("UIStroke")
+        if stroke then
+            stroke.Thickness =
+                button.BackgroundColor3 == color and 2 or 0
+        end
+    end
+
+    toast("Interface color updated")
+end
+
+for index,option in ipairs(ColorOptions) do
+    local column = (index-1)%4
+    local row = math.floor((index-1)/4)
+
+    local colorButton = make("TextButton",{
+        Position = UDim2.fromOffset(
+            14 + column*65,
+            45 + row*48
+        ),
+        Size = UDim2.fromOffset(53,37),
+        BackgroundColor3 = option.Color,
+        Text = option.Name,
+        TextColor3 = Color3.new(1,1,1),
+        TextSize = 9,
+        Font = Enum.Font.MontserratBold,
+        AutoButtonColor = false
+    },ColorCard)
+
+    round(colorButton,7)
+    outline(colorButton,1)
+
+    colorButton.MouseButton1Click:Connect(function()
+        applyColor(option.Color)
+    end)
+
+    table.insert(ColorButtons,colorButton)
+end
+
+applyColor(DefaultAccent)
+
+-- OPEN / MINIMIZE
+local opened = false
+local busy = false
+
+local function openUI()
+    if opened or busy then return end
+
+    opened = true
+    busy = true
+    Main.Visible = true
+    MainScale.Scale = 0.94
+
+    tween(Blur,0.3,{Size=17})
+    tween(MainScale,0.32,{Scale=1})
+
+    task.delay(0.33,function()
+        busy = false
+    end)
+end
+
+local function minimizeUI()
+    if not opened or busy then return end
+
+    opened = false
+    busy = true
+
+    tween(Blur,0.25,{Size=0})
+    tween(MainScale,0.22,{Scale=0.94})
+
+    task.delay(0.23,function()
+        Main.Visible = false
+        busy = false
+    end)
+end
+
+Mini.MouseButton1Click:Connect(openUI)
+MinButton.MouseButton1Click:Connect(minimizeUI)
+
+-- DRAGGING
+local function draggable(object,handle)
+    local dragging = false
+    local startPosition
+    local initialPosition
+
+    handle.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+
+            dragging = true
+            startPosition = input.Position
+            initialPosition = object.Position
+        end
+    end)
+
+    UIS.InputChanged:Connect(function(input)
+        if dragging and (
+            input.UserInputType == Enum.UserInputType.MouseMovement
+            or input.UserInputType == Enum.UserInputType.Touch
+        ) then
+            local delta = input.Position-startPosition
+
+            object.Position = UDim2.new(
+                initialPosition.X.Scale,
+                initialPosition.X.Offset+delta.X,
+                initialPosition.Y.Scale,
+                initialPosition.Y.Offset+delta.Y
+            )
+        end
+    end)
+
+    UIS.InputEnded:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1
+            or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = false
+        end
+    end)
+end
+
+draggable(Main,Header)
+draggable(Mini,Mini)
+
+-- INITIALIZE
+switchPage("Home")
+toast("Quarter SS initialized")
+
+GUI.Destroying:Connect(function()
+    if Blur then Blur:Destroy() end
+end)
