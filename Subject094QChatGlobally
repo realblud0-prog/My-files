@@ -515,7 +515,7 @@ local sendBtn = create("TextButton", { Size = UDim2.fromOffset(40, 22), Position
 round(sendBtn, 6)
 
 -- Base API URL (Replace ID if it stops working)
-local BLOB_ID = "01a23cff-dec5-701b-b198-d7b78da41392"
+local BLOB_ID = "01a23d0f-09b5-74c8-9d56-ff4f454ff76e"
 local API_URL = "https://jsonblob.com/api/jsonBlob/" .. BLOB_ID
 local ChatHistory = {}
 local LastMessageCount = 0
