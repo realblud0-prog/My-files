@@ -21,10 +21,10 @@ local RankTable = {}
 local LocalPlayerRank = "Unknown"
 
 local RankData = {
-    { File = "owner.txt", Name = "Owner", Color = Color3.fromRGB(255, 50, 50) },
-    { File = "admin.txt", Name = "AdminUser", Color = Color3.fromRGB(255, 200, 50) },
-    { File = "premium.txt", Name = "PremiumUser", Color = Color3.fromRGB(180, 50, 255) },
-    { File = "basic.txt", Name = "BasicUser", Color = Color3.fromRGB(50, 150, 255) }
+    { File = "owner.txt", Name = "     Owner", Color = Color3.fromRGB(255, 50, 50) },
+    { File = "admin.txt", Name = "     Admin", Color = Color3.fromRGB(255, 200, 50) },
+    { File = "premium.txt", Name = "     Premium User", Color = Color3.fromRGB(180, 50, 255) },
+    { File = "basic.txt", Name = "     Basic User", Color = Color3.fromRGB(50, 150, 255) }
 }
 
 local function loadWhitelist()
