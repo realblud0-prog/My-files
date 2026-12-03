@@ -463,7 +463,7 @@ Players.PlayerRemoving:Connect(function(target)
 end)
 
 -- ==========================================
--- CHAT TAB IMPLEMENTATION (FIXED)
+-- CHAT TAB IMPLEMENTATION (FIXEDD)
 -- ==========================================
 local chatHistoryFrame = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -40), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new() }, chatContent)
 round(chatHistoryFrame, 8); outline(chatHistoryFrame, 0.5)
