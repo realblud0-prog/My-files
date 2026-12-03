@@ -1,4 +1,4 @@
--- ===== Quarters Admin v1.0.1 (Tiered Whitelist + Chat) =====
+-- ===== Quarters Admin v1.0.2 (API Chat + Spinning Disc) =====
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6,7 +6,6 @@ local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
-local TextChatService = game:GetService("TextChatService")
 local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
@@ -279,7 +278,26 @@ HOW TO USE KILL / BRING / FLING / ASCEND
 ]]
 create("TextLabel", { Position = UDim2.fromOffset(10, 28), Size = UDim2.new(1, -20, 1, -35), BackgroundTransparency = 1, Text = guideText, TextColor3 = C.Muted, TextSize = 9, Font = Enum.Font.GothamMedium, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top, TextWrapped = true }, guideCard)
 
-create("TextLabel", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "Thanks for buying Quarters Admin!", TextColor3 = C.Muted, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 3 }, homeContent)
+-- Spinning Disc
+local discFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 110), BackgroundColor3 = C.Panel, LayoutOrder = 3 }, homeContent)
+round(discFrame, 10); outline(discFrame, 0.5)
+
+local disc = create("ImageLabel", { Size = UDim2.fromOffset(80, 80), Position = UDim2.new(0.5, -40, 0, 15), BackgroundTransparency = 1, Image = "rbxassetid://120494516751108", ScaleType = Enum.ScaleType.Fit }, discFrame)
+round(disc, 40) -- Circular
+
+local discSound = create("Sound", { SoundId = "rbxassetid://84905694191715", Looped = true, Volume = 2, TimePosition = 10, Parent = disc })
+discSound:Play()
+
+-- Spin Logic
+RunService.RenderStepped:Connect(function()
+    if disc and disc.Parent then
+        disc.Rotation = disc.Rotation + 1
+    end
+end)
+
+create("TextLabel", { Size = UDim2.new(1, 0, 0, 15), Position = UDim2.new(0, 0, 1, -18), BackgroundTransparency = 1, Text = "Now Playing...", TextColor3 = C.Muted, TextSize = 8, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center }, discFrame)
+
+create("TextLabel", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "Thanks for buying Quarters Admin!", TextColor3 = C.Muted, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 4 }, homeContent)
 
 -- COMMANDS TAB
 local function label(text, size, color, parent) return create("TextLabel", { Size = UDim2.new(1, 0, 0, size), BackgroundTransparency = 1, Text = text, TextColor3 = color or C.Text, TextSize = 10, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left }, parent) end
@@ -480,7 +498,7 @@ Players.PlayerRemoving:Connect(function(target)
 end)
 
 -- ==========================================
--- CHAT TAB IMPLEMENTATION (DATABASE & HISTORY)
+-- CHAT TAB IMPLEMENTATION (HTTP API BRIDGE)
 -- ==========================================
 local chatHistoryFrame = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -40), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new() }, chatContent)
 round(chatHistoryFrame, 8); outline(chatHistoryFrame, 0.5)
@@ -496,8 +514,11 @@ create("UIPadding", { PaddingLeft = UDim.new(0, 10) }, chatInput)
 local sendBtn = create("TextButton", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -45, 0.5, -11), BackgroundColor3 = C.Accent, Text = "Send", TextColor3 = C.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, chatInputFrame)
 round(sendBtn, 6)
 
-local CHAT_PREFIX = "QC_MSG::"
+-- Base API URL (Replace ID if it stops working)
+local BLOB_ID = "01a23cff-dec5-701b-b198-d7b78da41392"
+local API_URL = "https://jsonblob.com/api/jsonBlob/" .. BLOB_ID
 local ChatHistory = {}
+local LastMessageCount = 0
 
 local function renderChatUI()
     for _, child in ipairs(chatHistoryFrame:GetChildren()) do
@@ -523,9 +544,25 @@ local function renderChatUI()
     end)
 end
 
-local function addChatMessage(senderName, message, userId)
-    table.insert(ChatHistory, { Sender = senderName, Message = message, UserId = userId })
-    renderChatUI()
+local function fetchMessages()
+    task.spawn(function()
+        while task.wait(2) do
+            local success, response = pcall(function()
+                return game:HttpGet(API_URL)
+            end)
+            
+            if success and response then
+                local decodeSuccess, data = pcall(function() return HttpService:JSONDecode(response) end)
+                if decodeSuccess and data and data.messages then
+                    if #data.messages ~= LastMessageCount then
+                        ChatHistory = data.messages
+                        LastMessageCount = #ChatHistory
+                        renderChatUI()
+                    end
+                end
+            end
+        end
+    end)
 end
 
 local function sendChat()
@@ -533,16 +570,41 @@ local function sendChat()
     if #msg == 0 or #msg > 100 then return end
     chatInput.Text = ""
     
-    addChatMessage(LocalPlayer.DisplayName, msg, LocalPlayer.UserId)
+    -- 1. Fetch current data
+    local success, response = pcall(function() return game:HttpGet(API_URL) end)
+    local data = { messages = {} }
     
-    local textChannel = TextChatService:FindFirstChild("TextChannels") and TextChatService.TextChannels:FindFirstChild("RBXGeneral")
-    if textChannel then
-        local payload = CHAT_PREFIX .. LocalPlayer.UserId .. "::" .. LocalPlayer.DisplayName .. "::" .. msg
-        local encodedPayload = HttpService:JSONEncode({Data = payload})
-        pcall(function()
-            textChannel:SendAsync("QTRS_" .. string.sub(encodedPayload, 2, #encodedPayload - 1))
-        end)
+    if success and response then
+        local decodeSuccess, decoded = pcall(function() return HttpService:JSONDecode(response) end)
+        if decodeSuccess and decoded and decoded.messages then
+            data = decoded
+        end
     end
+    
+    -- 2. Append new message
+    table.insert(data.messages, {
+        Sender = LocalPlayer.DisplayName,
+        UserId = LocalPlayer.UserId,
+        Message = msg
+    })
+    
+    -- 3. Send back to API
+    local payload = HttpService:JSONEncode(data)
+    pcall(function()
+        local req = http_request or request or syn.request
+        if req then
+            req({
+                Url = API_URL,
+                Method = "PUT",
+                Headers = { ["Content-Type"] = "application/json" },
+                Body = payload
+            })
+        else
+            game:HttpPost(API_URL, payload, "application/json")
+        end
+    end)
+    
+    renderChatUI()
 end
 
 chatInput.FocusLost:Connect(function(enterPressed)
@@ -550,41 +612,7 @@ chatInput.FocusLost:Connect(function(enterPressed)
 end)
 sendBtn.MouseButton1Click:Connect(sendChat)
 
-if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
-    TextChatService.OnIncomingMessage = function(message)
-        local text = message.Text
-        if string.sub(text, 1, 5) == "QTRS_" then
-            local rawJson = "{" .. string.sub(text, 6) .. "}"
-            local success, decoded = pcall(function() return HttpService:JSONDecode(rawJson) end)
-            
-            if success and decoded and decoded.Data then
-                local payload = decoded.Data
-                if string.sub(payload, 1, #CHAT_PREFIX) == CHAT_PREFIX then
-                    local cleanPayload = string.sub(payload, #CHAT_PREFIX + 1)
-                    local split = string.split(cleanPayload, "::")
-                    local senderId = tonumber(split[1])
-                    local senderName = split[2]
-                    local msgContent = split[3]
-                    
-                    if senderId and RankTable[senderId] and senderId ~= LocalPlayer.UserId then
-                        task.spawn(function()
-                            addChatMessage(senderName, msgContent, senderId)
-                        end)
-                    end
-                end
-            end
-            
-            local properties = Instance.new("TextChatMessageProperties")
-            properties.Text = ""
-            return properties
-        end
-        return nil
-    end
-end
-
-task.delay(1, function()
-    addChatMessage("SYSTEM", "Connected to Quarters Network." , 0)
-end)
+fetchMessages()
 
 -- ==========================================
 -- DRAGGABLE, RESIZE & MINIMIZE (CIRCLE ICON)
@@ -682,8 +710,4 @@ minimize.MouseButton1Click:Connect(function()
     miniIcon.Visible = true
     if not hasBeenMinimized then
         miniIcon.Position = UDim2.new(main.Position.X, main.Position.Y)
-        hasBeenMinimized = true
-    end
-end)
-
-refreshPlayers()
+        hasBeenMinimized
