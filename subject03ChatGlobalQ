@@ -512,38 +512,83 @@ local function sendChat()
 end
 
 chatInput.FocusLost:Connect(function(enterPressed)
+-- ==========================================
+-- CHAT TAB IMPLEMENTATION (FIXED)
+-- ==========================================
+local chatHistoryFrame = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -40), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new() }, chatContent)
+round(chatHistoryFrame, 8); outline(chatHistoryFrame, 0.5)
+create("UIPadding", { PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 8), PaddingRight = UDim.new(0, 8) }, chatHistoryFrame)
+local chatLayout = create("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, chatHistoryFrame)
+
+local chatInputFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 30), Position = UDim2.new(0, 0, 1, -35), BackgroundColor3 = C.Panel }, chatContent)
+round(chatInputFrame, 8); outline(chatInputFrame, 0.5)
+
+local chatInput = create("TextBox", { Size = UDim2.new(1, -50, 1, 0), BackgroundTransparency = 1, PlaceholderText = "Type a message...", Text = "", TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextXAlignment = Enum.TextXAlignment.Left, ClearTextOnFocus = false }, chatInputFrame)
+create("UIPadding", { PaddingLeft = UDim.new(0, 10) }, chatInput)
+
+local sendBtn = create("TextButton", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -45, 0.5, -11), BackgroundColor3 = C.Accent, Text = "Send", TextColor3 = C.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, chatInputFrame)
+round(sendBtn, 6)
+
+local NetRemote = RE:FindFirstChild("TelemetryClientInteraction") or RE:FindFirstChild("1Clea1rTool1s")
+local CHAT_PREFIX = "QC_CHAT::"
+
+local function addChatMessage(senderName, message)
+    local msgFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, chatHistoryFrame)
+    local lbl = create("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "", RichText = true, TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, msgFrame)
+    
+    local senderColor = (senderName == LocalPlayer.DisplayName or senderName == LocalPlayer.Name) and C.Accent or C.Green
+    lbl.Text = string.format('<font color="#%s">%s:</font> %s', senderColor:ToHex(), senderName, message)
+    
+    lbl.Size = UDim2.new(1, 0, 0, lbl.TextBounds.Y)
+    
+    task.defer(function()
+        chatHistoryFrame.CanvasSize = UDim2.new(0, 0, 0, chatLayout.AbsoluteContentSize.Y + 10)
+        chatHistoryFrame.CanvasPosition = Vector2.new(0, chatLayout.AbsoluteContentSize.Y)
+    end)
+end
+
+local function sendChat()
+    local msg = chatInput.Text
+    if #msg == 0 or #msg > 100 then return end
+    chatInput.Text = ""
+    
+    addChatMessage(LocalPlayer.DisplayName, msg)
+    
+    if NetRemote then
+        pcall(function()
+            -- We MUST let this go to the server so it can echo it back to other clients
+            NetRemote:FireServer(CHAT_PREFIX .. LocalPlayer.UserId .. "::" .. LocalPlayer.DisplayName .. "::" .. msg)
+        end)
+    end
+end
+
+chatInput.FocusLost:Connect(function(enterPressed)
     if enterPressed then sendChat() end
 end)
 sendBtn.MouseButton1Click:Connect(sendChat)
 
+-- Listen for incoming messages from the server echo
 if NetRemote then
-    local oldNamecall
-    oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-        local method = getnamecallmethod()
-        local args = {...}
-        
-        if method == "FireServer" and self == NetRemote and typeof(args[1]) == "string" then
-            if string.sub(args[1], 1, #CHAT_PREFIX) == CHAT_PREFIX then
-                local payload = string.sub(args[1], #CHAT_PREFIX + 1)
-                local split = string.split(payload, "::")
-                local senderId = tonumber(split[1])
-                local senderName = split[2]
-                local message = split[3]
-                
-                if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
-                    task.spawn(function()
-                        addChatMessage(senderName, message)
-                    end)
-                end
-                return
+    NetRemote.OnClientEvent:Connect(function(arg1)
+        if typeof(arg1) == "string" and string.sub(arg1, 1, #CHAT_PREFIX) == CHAT_PREFIX then
+            local payload = string.sub(arg1, #CHAT_PREFIX + 1)
+            local split = string.split(payload, "::")
+            local senderId = tonumber(split[1])
+            local senderName = split[2]
+            local message = split[3]
+            
+            -- Verify sender is whitelisted to prevent randoms from spoofing
+            if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
+                task.spawn(function()
+                    addChatMessage(senderName, message)
+                end)
             end
         end
-        return oldNamecall(self, ...)
     end)
 end
 
 task.delay(1, function()
-    addChatMessage("SYSTEM", "Connected to Quarters Network. Whitelisted users only.")
+    addChatMessage("SYSTEM", "Connected to Quarters Network.")
 end)
 
 -- ==========================================
