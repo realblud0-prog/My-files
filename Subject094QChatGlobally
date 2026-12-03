@@ -1,4 +1,4 @@
--- ===== Quarters Admin v0.9.5 (Premium + History Chat) =====
+-- ===== Quarters Admin v1.0.1 (Tiered Whitelist + Chat) =====
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -14,36 +14,50 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 local RE = ReplicatedStorage:WaitForChild("RE")
 
 -- ==========================================
--- URL WHITELIST & TAGGING
+-- TIERED WHITELIST
 -- ==========================================
-local WhitelistURL = "https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/whitelist.txt"
-local WhitelistedIds = {}
-local success, response = pcall(function() return game:HttpGet(WhitelistURL) end)
+local BaseURL = "https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/"
+local RankTable = {} 
+local LocalPlayerRank = "Unknown"
 
-if success and response then
-    for id in string.gmatch(response, "%d+") do
-        WhitelistedIds[tonumber(id)] = true
+local RankData = {
+    { File = "owner.txt", Name = "Owner", Color = Color3.fromRGB(255, 50, 50) },
+    { File = "admin.txt", Name = "AdminUser", Color = Color3.fromRGB(255, 200, 50) },
+    { File = "premium.txt", Name = "PremiumUser", Color = Color3.fromRGB(180, 50, 255) },
+    { File = "basic.txt", Name = "BasicUser", Color = Color3.fromRGB(50, 150, 255) }
+}
+
+local function loadWhitelist()
+    for _, data in ipairs(RankData) do
+        local success, response = pcall(function() return game:HttpGet(BaseURL .. data.File) end)
+        if success and response then
+            for id in string.gmatch(response, "%d+") do
+                RankTable[tonumber(id)] = { Name = data.Name, Color = data.Color }
+            end
+        end
     end
-else
-    LocalPlayer:Kick("Failed to load whitelist. Is the URL correct?")
-    return
 end
 
-if WhitelistedIds[LocalPlayer.UserId] then
-    -- Access granted
+loadWhitelist()
+
+if RankTable[LocalPlayer.UserId] then
+    LocalPlayerRank = RankTable[LocalPlayer.UserId].Name
 else
     LocalPlayer:Kick("I BET YOU DIDN'T EXPECT THAT SKIDDER")
     return
 end
 
 -- ==========================================
--- COOLER VISUAL TAG
+-- TIERED VISUAL TAG
 -- ==========================================
 local function addQuartersTag(plr)
     if not plr or not plr.Character then return end
     local head = plr.Character:FindFirstChild("Head")
     if not head then return end
     if head:FindFirstChild("QuartersTag") then return end
+    if not RankTable[plr.UserId] then return end
+
+    local rankInfo = RankTable[plr.UserId]
 
     local billboard = Instance.new("BillboardGui")
     billboard.Name = "QuartersTag"
@@ -80,8 +94,8 @@ local function addQuartersTag(plr)
     label.Size = UDim2.new(1, -40, 1, 0)
     label.Position = UDim2.new(0, 36, 0, 0)
     label.BackgroundTransparency = 1
-    label.Text = "QUARTERS USER"
-    label.TextColor3 = Color3.new(1, 1, 1)
+    label.Text = string.upper(rankInfo.Name)
+    label.TextColor3 = rankInfo.Color
     label.TextStrokeTransparency = 0.5
     label.Font = Enum.Font.GothamBlack
     label.TextSize = 12
@@ -90,8 +104,8 @@ local function addQuartersTag(plr)
 
     local textGradient = Instance.new("UIGradient")
     textGradient.Color = ColorSequence.new({
-        ColorSequenceKeypoint.new(0, Color3.fromRGB(91, 99, 155)), 
-        ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150))
+        ColorSequenceKeypoint.new(0, rankInfo.Color), 
+        ColorSequenceKeypoint.new(1, Color3.fromRGB(200, 200, 200))
     })
     textGradient.Parent = label
 
@@ -105,7 +119,7 @@ local function addQuartersTag(plr)
 end
 
 local function checkPlayer(plr)
-    if WhitelistedIds[plr.UserId] then
+    if RankTable[plr.UserId] then
         if plr.Character then addQuartersTag(plr) end
         plr.CharacterAdded:Connect(function()
             task.wait(1.5) 
@@ -175,7 +189,8 @@ create("ImageLabel", { Size = UDim2.fromOffset(32, 32), Position = UDim2.fromOff
 
 local title = create("TextLabel", { Position = UDim2.fromOffset(50, 12), Size = UDim2.fromOffset(190, 20), BackgroundTransparency = 1, Text = "QUARTERS ADMIN", TextColor3 = Color3.new(1,1,1), Font = Enum.Font.GothamBlack, TextSize = 13, TextXAlignment = Enum.TextXAlignment.Left }, header)
 create("UIGradient", { Color = ColorSequence.new({ ColorSequenceKeypoint.new(0, C.Accent), ColorSequenceKeypoint.new(1, Color3.fromRGB(150, 150, 150)) }) }, title)
-create("TextLabel", { Position = UDim2.fromOffset(50, 32), Size = UDim2.fromOffset(190, 16), BackgroundTransparency = 1, Text = "Premium Version", TextColor3 = C.Muted, Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left }, header)
+
+create("TextLabel", { Position = UDim2.fromOffset(50, 32), Size = UDim2.fromOffset(190, 16), BackgroundTransparency = 1, Text = "Logged in as: " .. LocalPlayerRank, TextColor3 = RankTable[LocalPlayer.UserId].Color, Font = Enum.Font.GothamMedium, TextSize = 8, TextXAlignment = Enum.TextXAlignment.Left }, header)
 
 local fpsFrame = create("Frame", { Size = UDim2.fromOffset(38, 22), Position = UDim2.new(1, -72, 0, 19), BackgroundColor3 = C.Secondary }, header)
 round(fpsFrame, 4); outline(fpsFrame, 0.5)
@@ -493,8 +508,12 @@ local function renderChatUI()
         local msgFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, chatHistoryFrame)
         local lbl = create("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "", RichText = true, TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, msgFrame)
         
-        local senderColor = (data.Sender == LocalPlayer.DisplayName or data.Sender == LocalPlayer.Name) and C.Accent or C.Green
-        lbl.Text = string.format('<font color="#%s">%s:</font> %s', senderColor:ToHex(), data.Sender, data.Message)
+        local rankColor = C.Green
+        if RankTable[data.UserId] then
+            rankColor = RankTable[data.UserId].Color
+        end
+        
+        lbl.Text = string.format('<font color="#%s">%s:</font> %s', rankColor:ToHex(), data.Sender, data.Message)
         lbl.Size = UDim2.new(1, 0, 0, lbl.TextBounds.Y)
     end
     
@@ -504,10 +523,8 @@ local function renderChatUI()
     end)
 end
 
-local function addChatMessage(senderName, message)
-    -- Save to data table
-    table.insert(ChatHistory, { Sender = senderName, Message = message })
-    -- Re-render UI
+local function addChatMessage(senderName, message, userId)
+    table.insert(ChatHistory, { Sender = senderName, Message = message, UserId = userId })
     renderChatUI()
 end
 
@@ -516,12 +533,11 @@ local function sendChat()
     if #msg == 0 or #msg > 100 then return end
     chatInput.Text = ""
     
-    addChatMessage(LocalPlayer.DisplayName, msg)
+    addChatMessage(LocalPlayer.DisplayName, msg, LocalPlayer.UserId)
     
     local textChannel = TextChatService:FindFirstChild("TextChannels") and TextChatService.TextChannels:FindFirstChild("RBXGeneral")
     if textChannel then
         local payload = CHAT_PREFIX .. LocalPlayer.UserId .. "::" .. LocalPlayer.DisplayName .. "::" .. msg
-        -- Base64 encode to hide from chat logs
         local encodedPayload = HttpService:JSONEncode({Data = payload})
         pcall(function()
             textChannel:SendAsync("QTRS_" .. string.sub(encodedPayload, 2, #encodedPayload - 1))
@@ -538,7 +554,6 @@ if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
     TextChatService.OnIncomingMessage = function(message)
         local text = message.Text
         if string.sub(text, 1, 5) == "QTRS_" then
-            -- Decode the payload
             local rawJson = "{" .. string.sub(text, 6) .. "}"
             local success, decoded = pcall(function() return HttpService:JSONDecode(rawJson) end)
             
@@ -551,15 +566,14 @@ if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
                     local senderName = split[2]
                     local msgContent = split[3]
                     
-                    if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
+                    if senderId and RankTable[senderId] and senderId ~= LocalPlayer.UserId then
                         task.spawn(function()
-                            addChatMessage(senderName, msgContent)
+                            addChatMessage(senderName, msgContent, senderId)
                         end)
                     end
                 end
             end
             
-            -- Hide the raw data from chat window
             local properties = Instance.new("TextChatMessageProperties")
             properties.Text = ""
             return properties
@@ -569,7 +583,7 @@ if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
 end
 
 task.delay(1, function()
-    addChatMessage("SYSTEM", "Connected to Quarters Network. Chat history loaded.")
+    addChatMessage("SYSTEM", "Connected to Quarters Network. Rank: " .. LocalPlayerRank, 0)
 end)
 
 -- ==========================================
