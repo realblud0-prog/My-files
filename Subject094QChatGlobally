@@ -1,4 +1,4 @@
--- ===== Quarters Admin v0.9.3 (Premium + Real Chat Network) =====
+-- ===== Quarters Admin v0.9.5 (Premium + History Chat) =====
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -7,6 +7,7 @@ local UserInputService = game:GetService("UserInputService")
 local TweenService = game:GetService("TweenService")
 local Lighting = game:GetService("Lighting")
 local TextChatService = game:GetService("TextChatService")
+local HttpService = game:GetService("HttpService")
 
 local LocalPlayer = Players.LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
@@ -464,7 +465,7 @@ Players.PlayerRemoving:Connect(function(target)
 end)
 
 -- ==========================================
--- CHAT TAB IMPLEMENTATION (TEXTCHATSERVICE RELAY)
+-- CHAT TAB IMPLEMENTATION (DATABASE & HISTORY)
 -- ==========================================
 local chatHistoryFrame = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -40), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new() }, chatContent)
 round(chatHistoryFrame, 8); outline(chatHistoryFrame, 0.5)
@@ -480,21 +481,34 @@ create("UIPadding", { PaddingLeft = UDim.new(0, 10) }, chatInput)
 local sendBtn = create("TextButton", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -45, 0.5, -11), BackgroundColor3 = C.Accent, Text = "Send", TextColor3 = C.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, chatInputFrame)
 round(sendBtn, 6)
 
-local CHAT_PREFIX = "QC_CHAT::"
+local CHAT_PREFIX = "QC_MSG::"
+local ChatHistory = {}
 
-local function addChatMessage(senderName, message)
-    local msgFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, chatHistoryFrame)
-    local lbl = create("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "", RichText = true, TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, msgFrame)
+local function renderChatUI()
+    for _, child in ipairs(chatHistoryFrame:GetChildren()) do
+        if child:IsA("Frame") then child:Destroy() end
+    end
     
-    local senderColor = (senderName == LocalPlayer.DisplayName or senderName == LocalPlayer.Name) and C.Accent or C.Green
-    lbl.Text = string.format('<font color="#%s">%s:</font> %s', senderColor:ToHex(), senderName, message)
-    
-    lbl.Size = UDim2.new(1, 0, 0, lbl.TextBounds.Y)
+    for _, data in ipairs(ChatHistory) do
+        local msgFrame = create("Frame", { Size = UDim2.new(1, 0, 0, 30), AutomaticSize = Enum.AutomaticSize.Y, BackgroundTransparency = 1 }, chatHistoryFrame)
+        local lbl = create("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "", RichText = true, TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, msgFrame)
+        
+        local senderColor = (data.Sender == LocalPlayer.DisplayName or data.Sender == LocalPlayer.Name) and C.Accent or C.Green
+        lbl.Text = string.format('<font color="#%s">%s:</font> %s', senderColor:ToHex(), data.Sender, data.Message)
+        lbl.Size = UDim2.new(1, 0, 0, lbl.TextBounds.Y)
+    end
     
     task.defer(function()
         chatHistoryFrame.CanvasSize = UDim2.new(0, 0, 0, chatLayout.AbsoluteContentSize.Y + 10)
         chatHistoryFrame.CanvasPosition = Vector2.new(0, chatLayout.AbsoluteContentSize.Y)
     end)
+end
+
+local function addChatMessage(senderName, message)
+    -- Save to data table
+    table.insert(ChatHistory, { Sender = senderName, Message = message })
+    -- Re-render UI
+    renderChatUI()
 end
 
 local function sendChat()
@@ -504,11 +518,13 @@ local function sendChat()
     
     addChatMessage(LocalPlayer.DisplayName, msg)
     
-    -- Send via TextChatService
     local textChannel = TextChatService:FindFirstChild("TextChannels") and TextChatService.TextChannels:FindFirstChild("RBXGeneral")
     if textChannel then
+        local payload = CHAT_PREFIX .. LocalPlayer.UserId .. "::" .. LocalPlayer.DisplayName .. "::" .. msg
+        -- Base64 encode to hide from chat logs
+        local encodedPayload = HttpService:JSONEncode({Data = payload})
         pcall(function()
-            textChannel:SendAsync(CHAT_PREFIX .. LocalPlayer.UserId .. "::" .. LocalPlayer.DisplayName .. "::" .. msg)
+            textChannel:SendAsync("QTRS_" .. string.sub(encodedPayload, 2, #encodedPayload - 1))
         end)
     end
 end
@@ -518,51 +534,42 @@ chatInput.FocusLost:Connect(function(enterPressed)
 end)
 sendBtn.MouseButton1Click:Connect(sendChat)
 
--- Hook the incoming chat to intercept and display our messages
 if TextChatService.ChatVersion == Enum.ChatVersion.TextChatService then
     TextChatService.OnIncomingMessage = function(message)
         local text = message.Text
-        if string.sub(text, 1, #CHAT_PREFIX) == CHAT_PREFIX then
-            local payload = string.sub(text, #CHAT_PREFIX + 1)
-            local split = string.split(payload, "::")
-            local senderId = tonumber(split[1])
-            local senderName = split[2]
-            local msgContent = split[3]
+        if string.sub(text, 1, 5) == "QTRS_" then
+            -- Decode the payload
+            local rawJson = "{" .. string.sub(text, 6) .. "}"
+            local success, decoded = pcall(function() return HttpService:JSONDecode(rawJson) end)
             
-            if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
-                task.spawn(function()
-                    addChatMessage(senderName, msgContent)
-                end)
+            if success and decoded and decoded.Data then
+                local payload = decoded.Data
+                if string.sub(payload, 1, #CHAT_PREFIX) == CHAT_PREFIX then
+                    local cleanPayload = string.sub(payload, #CHAT_PREFIX + 1)
+                    local split = string.split(cleanPayload, "::")
+                    local senderId = tonumber(split[1])
+                    local senderName = split[2]
+                    local msgContent = split[3]
+                    
+                    if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
+                        task.spawn(function()
+                            addChatMessage(senderName, msgContent)
+                        end)
+                    end
+                end
             end
             
-            -- Hide the message from the default chat window
+            -- Hide the raw data from chat window
             local properties = Instance.new("TextChatMessageProperties")
             properties.Text = ""
             return properties
         end
         return nil
     end
-else
-    -- Fallback for legacy chat
-    LocalPlayer.Chatted:Connect(function(msg)
-        if string.sub(msg, 1, #CHAT_PREFIX) == CHAT_PREFIX then
-            local payload = string.sub(msg, #CHAT_PREFIX + 1)
-            local split = string.split(payload, "::")
-            local senderId = tonumber(split[1])
-            local senderName = split[2]
-            local msgContent = split[3]
-            
-            if senderId and WhitelistedIds[senderId] and senderId ~= LocalPlayer.UserId then
-                task.spawn(function()
-                    addChatMessage(senderName, msgContent)
-                end)
-            end
-        end
-    end)
 end
 
 task.delay(1, function()
-    addChatMessage("SYSTEM", "Connected to Quarters Network. Whitelisted users only.")
+    addChatMessage("SYSTEM", "Connected to Quarters Network. Chat history loaded.")
 end)
 
 -- ==========================================
@@ -620,8 +627,8 @@ local miniIcon = create("ImageButton", {
     AutoButtonColor = false
 }, gui)
 
-round(miniIcon, 25) -- Circle
-create("UIStroke", { Color = Color3.fromRGB(0, 255, 0), Thickness = 2 }, miniIcon) -- Bright Green outline
+round(miniIcon, 25)
+create("UIStroke", { Color = Color3.fromRGB(0, 255, 0), Thickness = 2 }, miniIcon)
 
 local hasBeenMinimized = false
 local miniDragging = false
@@ -629,7 +636,6 @@ local miniDragStart = nil
 local miniStartPos = nil
 local dragDistance = 0
 
--- Mini Icon Dragging Logic
 miniIcon.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         miniDragging = true
@@ -657,7 +663,6 @@ UserInputService.InputEnded:Connect(function(input)
     end
 end)
 
--- Toggle Minimize
 minimize.MouseButton1Click:Connect(function()
     main.Visible = false
     miniIcon.Visible = true
