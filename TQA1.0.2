@@ -497,8 +497,47 @@ Players.PlayerRemoving:Connect(function(target)
     refreshPlayers()
 end)
 
+ = 1 }, chatHistoryFrame)
+        local lbl = create("TextLabel", { Size = UDim2.new(1, 0, 0, 14), BackgroundTransparency = 1, Text = "", RichText = true, TextColor3 = C.Text, Font = Enum.Font.GothamMedium, TextSize = 11, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top }, msgFrame)
+        
+        local rankColor = C.Green
+        if RankTable[data.UserId] then
+            rankColor = RankTable[data.UserId].Color
+        end
+        
+        lbl.Text = string.format('<font color="#%s">%s:</font> %s', rankColor:ToHex(), data.Sender, data.Message)
+        lbl.Size = UDim2.new(1, 0, 0, lbl.TextBounds.Y)
+    end
+    
+    task.defer(function()
+        chatHistoryFrame.CanvasSize = UDim2.new(0, 0, 0, chatLayout.AbsoluteContentSize.Y + 10)
+        chatHistoryFrame.CanvasPosition = Vector2.new(0, chatLayout.AbsoluteContentSize.Y)
+    end)
+end
+
+local function fetchMessages()
+    task.spawn(function()
+        while task.wait(2) do
+            local success, response = pcall(function()
+                return game:HttpGet(API_URL)
+            end)
+            
+            if success and response then
+                local decodeSuccess, data = pcall(function() return HttpService:JSONDecode(response) end)
+                if decodeSuccess and data and data.messages then
+                    if #data.messages ~= LastMessageCount then
+                        ChatHistory = data.messages
+                        LastMessageCount = #ChatHistory
+                        renderChatUI()
+                    end
+                end
+            end
+        end
+    end)
+end
+
 -- ==========================================
--- CHAT TAB IMPLEMENTATION (HTTP API BRIDGE)
+-- CHAT TAB IMPLEMENTATION (HTTP API BRIDGE FIXED)
 -- ==========================================
 local chatHistoryFrame = create("ScrollingFrame", { Size = UDim2.new(1, 0, 1, -40), BackgroundColor3 = C.Panel, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.Accent, CanvasSize = UDim2.new() }, chatContent)
 round(chatHistoryFrame, 8); outline(chatHistoryFrame, 0.5)
@@ -514,7 +553,7 @@ create("UIPadding", { PaddingLeft = UDim.new(0, 10) }, chatInput)
 local sendBtn = create("TextButton", { Size = UDim2.fromOffset(40, 22), Position = UDim2.new(1, -45, 0.5, -11), BackgroundColor3 = C.Accent, Text = "Send", TextColor3 = C.Text, Font = Enum.Font.GothamBold, TextSize = 9, AutoButtonColor = false }, chatInputFrame)
 round(sendBtn, 6)
 
--- Base API URL (Replace ID if it stops working)
+-- YOUR JSONBLOB ID
 local BLOB_ID = "01a23d0f-09b5-74c8-9d56-ff4f454ff76e"
 local API_URL = "https://jsonblob.com/api/jsonBlob/" .. BLOB_ID
 local ChatHistory = {}
@@ -570,7 +609,16 @@ local function sendChat()
     if #msg == 0 or #msg > 100 then return end
     chatInput.Text = ""
     
-    -- 1. Fetch current data
+    -- 1. Display instantly on your screen
+    table.insert(ChatHistory, {
+        Sender = LocalPlayer.DisplayName,
+        UserId = LocalPlayer.UserId,
+        Message = msg
+    })
+    renderChatUI()
+    LastMessageCount = #ChatHistory
+    
+    -- 2. Fetch current data from API to prevent overwriting others
     local success, response = pcall(function() return game:HttpGet(API_URL) end)
     local data = { messages = {} }
     
@@ -581,17 +629,17 @@ local function sendChat()
         end
     end
     
-    -- 2. Append new message
+    -- 3. Append new message to the server data
     table.insert(data.messages, {
         Sender = LocalPlayer.DisplayName,
         UserId = LocalPlayer.UserId,
         Message = msg
     })
     
-    -- 3. Send back to API
+    -- 4. Send back to API via PUT
     local payload = HttpService:JSONEncode(data)
     pcall(function()
-        local req = http_request or request or syn.request
+        local req = request or http_request or syn.request or http.request
         if req then
             req({
                 Url = API_URL,
@@ -600,11 +648,9 @@ local function sendChat()
                 Body = payload
             })
         else
-            game:HttpPost(API_URL, payload, "application/json")
+            warn("[Quarters] Executor does not support HTTP PUT requests. Message may not sync to other players.")
         end
     end)
-    
-    renderChatUI()
 end
 
 chatInput.FocusLost:Connect(function(enterPressed)
