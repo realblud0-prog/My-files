@@ -1,0 +1,125 @@
+-- language: Luau, file: Jail function4.lua
+return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
+    local RunService = game:GetService("RunService")
+    if not target or activeTraps[target] then return end
+    
+    task.spawn(function()
+        selectedName.Text = "Preparing..."
+        selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
+        
+        local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+        local hum = char:WaitForChild("Humanoid")
+        local myRoot = char:FindFirstChild("HumanoidRootPart")
+        if not myRoot then return end
+        
+        -- Equip Tool
+        local tool = char:FindFirstChild("PropMaker") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("PropMaker"))
+        if not tool then 
+            ReplicatedStorage.RE["1Too1l"]:InvokeServer("PickingTools", "PropMaker") 
+            task.wait(0.5) 
+            tool = LocalPlayer.Backpack:FindFirstChild("PropMaker") 
+        end
+        if not tool then selectedName.Text = "Error: No PropMaker"; return end
+        if tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end); task.wait(0.3) end
+        
+        local placer = tool:FindFirstChild("Tool_PropMake")
+        if not placer then selectedName.Text = "Error: No placer"; return end
+        
+        -- Open Menu
+        PROP_MENU:FireServer("OpenPropMenu")
+        task.wait(1)
+        
+        -- Smart UI Clicker
+        local function clickUI(name)
+            local pg = LocalPlayer:FindFirstChild("PlayerGui")
+            local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
+            local btn = menu and menu:FindFirstChild(name, true)
+            if btn then
+                if getconnections then
+                    for _, c in ipairs(getconnections(btn.MouseButton1Click)) do
+                        if c.Function then pcall(c.Function) end
+                        if c.Fire then pcall(c.Fire) end
+                    end
+                    for _, c in ipairs(getconnections(btn.MouseButton1Down)) do
+                        if c.Function then pcall(c.Function) end
+                    end
+                end
+                pcall(function() btn:Activate() end)
+                pcall(function() btn.MouseButton1Click:Fire() end)
+                return true
+            end
+            return false
+        end
+        
+        -- Snapshot old props
+        local wsCom = workspace:FindFirstChild("WorkspaceCom")
+        local oldProps = {}
+        if wsCom then
+            for _, cat in pairs(wsCom:GetChildren()) do
+                for _, p in pairs(cat:GetChildren()) do
+                    if p:FindFirstChild("SetCurrentCFrame") then oldProps[p] = true end
+                end
+            end
+        end
+        
+        -- Retry Loop
+        local newPropRemote = nil
+        local attempts = 0
+        
+        while not newPropRemote and attempts < 5 do
+            attempts = attempts + 1
+            selectedName.Text = "Spawning Cage... (Try " .. attempts .. ")"
+            
+            clickUI("BackButton")
+            task.wait(0.3)
+            clickUI(JAIL_CAT)
+            task.wait(0.4)
+            clickUI(JAIL_PROP)
+            task.wait(0.5)
+            
+            -- Raycast at your own feet to spawn it
+            local rayParams = RaycastParams.new()
+            rayParams.FilterDescendantsInstances = {char}
+            rayParams.FilterType = Enum.RaycastFilterType.Exclude
+            local hit = workspace:Raycast(myRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams)
+            
+            local basePart = hit and hit.Instance or workspace.Terrain
+            local dropPos = hit and hit.Position or myRoot.Position
+            
+            placer:FireServer(basePart, dropPos)
+            task.wait(1)
+            
+            -- Check if the cage spawned
+            if wsCom then
+                for _, cat in pairs(wsCom:GetChildren()) do
+                    for _, p in pairs(cat:GetChildren()) do
+                        if not oldProps[p] and p:FindFirstChild("SetCurrentCFrame") then
+                            newPropRemote = p:FindFirstChild("SetCurrentCFrame")
+                            break
+                        end
+                    end
+                    if newPropRemote then break end
+                end
+            end
+        end
+        
+        if not newPropRemote then
+            selectedName.Text = "Failed to spawn cage"
+            return
+        end
+        
+        selectedName.Text = "Trapping " .. target.Name
+        selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
+        
+        -- Move cage to target and lock them in
+        activeTraps[target] = RunService.Heartbeat:Connect(function()
+            if not target or not target.Character then return end
+            local tRoot = target.Character:FindFirstChild("HumanoidRootPart")
+            if not tRoot then return end
+            
+            pcall(function()
+                newPropRemote:InvokeServer(tRoot.CFrame)
+            end)
+        end)
+    end)
+end
