@@ -29,15 +29,16 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         PROP_MENU:FireServer("OpenPropMenu")
         task.wait(1)
         
-        -- Smart UI Clicker (Scans by Name and Text)
+        -- Smart UI Clicker
         local function clickUI(searchName)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
-            local btn = menu and menu:FindFirstChild(searchName, true)
+            if not menu then return false end
             
+            local btn = menu:FindFirstChild(searchName, true)
             if not btn then
                 for _, d in ipairs(menu:GetDescendants()) do
-                    if d:IsA("GuiButton") and (d.Name == searchName or (d:IsA("TextButton") and d.Text == searchName)) then
+                    if d:IsA("GuiButton") and (string.lower(d.Name) == string.lower(searchName) or (d:IsA("TextButton") and string.lower(d.Text) == string.lower(searchName))) then
                         btn = d
                         break
                     end
@@ -80,14 +81,20 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             attempts = attempts + 1
             selectedName.Text = "Spawning Cage... (Try " .. attempts .. ")"
             
-            clickUI("BackButton")
-            task.wait(0.3)
-            clickUI(JAIL_CAT) -- BigStructure
-            task.wait(0.4)
-            clickUI(JAIL_PROP) -- BigCage
+            -- Try clicking BigCage directly (since it's a top-level prop)
+            if not clickUI(JAIL_PROP) then
+                -- If not found, open the menu and try again
+                clickUI("CategoryQuickSurface")
+                task.wait(0.4)
+                if not clickUI(JAIL_CAT) then
+                    if not clickUI("Big") then clickUI("Structure") end
+                end
+                task.wait(0.4)
+                clickUI(JAIL_PROP)
+            end
             task.wait(0.5)
             
-            -- Raycast at your own feet to spawn it
+            -- Spawn it at your feet
             local rayParams = RaycastParams.new()
             rayParams.FilterDescendantsInstances = {char}
             rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -97,19 +104,27 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             local dropPos = hit and hit.Position or myRoot.Position
             
             placer:FireServer(basePart, dropPos)
-            task.wait(1)
+            task.wait(1.5) -- Give it time to spawn and let the user spawn a second prop
             
-            -- Check if the cage spawned
+            -- Find ALL new props
+            local newProps = {}
             if wsCom then
                 for _, cat in pairs(wsCom:GetChildren()) do
                     for _, p in pairs(cat:GetChildren()) do
                         if not oldProps[p] and p:FindFirstChild("SetCurrentCFrame") then
-                            newPropRemote = p:FindFirstChild("SetCurrentCFrame")
-                            break
+                            table.insert(newProps, p)
                         end
                     end
-                    if newPropRemote then break end
                 end
+            end
+            
+            if #newProps >= 2 then
+                -- Sort them by DebugId (creation time)
+                table.sort(newProps, function(a, b) return a:GetDebugId() < b:GetDebugId() end)
+                -- Pick the SECOND prop
+                newPropRemote = newProps[2]:FindFirstChild("SetCurrentCFrame")
+            elseif #newProps == 1 then
+                newPropRemote = newProps[1]:FindFirstChild("SetCurrentCFrame")
             end
         end
         
