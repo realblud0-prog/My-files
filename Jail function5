@@ -1,4 +1,4 @@
--- language: Luau, file: Jail function4.lua
+-- language: Luau, file: Jail function5.lua
 return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
     local RunService = game:GetService("RunService")
     if not target or activeTraps[target] then return end
@@ -29,11 +29,21 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         PROP_MENU:FireServer("OpenPropMenu")
         task.wait(1)
         
-        -- Smart UI Clicker
-        local function clickUI(name)
+        -- Smart UI Clicker (Scans by Name and Text)
+        local function clickUI(searchName)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
-            local btn = menu and menu:FindFirstChild(name, true)
+            local btn = menu and menu:FindFirstChild(searchName, true)
+            
+            if not btn then
+                for _, d in ipairs(menu:GetDescendants()) do
+                    if d:IsA("GuiButton") and (d.Name == searchName or (d:IsA("TextButton") and d.Text == searchName)) then
+                        btn = d
+                        break
+                    end
+                end
+            end
+            
             if btn then
                 if getconnections then
                     for _, c in ipairs(getconnections(btn.MouseButton1Click)) do
@@ -72,9 +82,9 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             
             clickUI("BackButton")
             task.wait(0.3)
-            clickUI(JAIL_CAT)
+            clickUI(JAIL_CAT) -- BigStructure
             task.wait(0.4)
-            clickUI(JAIL_PROP)
+            clickUI(JAIL_PROP) -- BigCage
             task.wait(0.5)
             
             -- Raycast at your own feet to spawn it
