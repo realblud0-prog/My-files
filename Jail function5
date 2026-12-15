@@ -29,7 +29,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         PROP_MENU:FireServer("OpenPropMenu")
         task.wait(1)
         
-        -- Smart UI Clicker
+        -- Smart UI Clicker (case-insensitive, matches Name or Text)
         local function clickUI(searchName)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
@@ -62,7 +62,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return false
         end
         
-        -- Snapshot old props
+        -- Snapshot old props (couch already exists if user spawned it)
         local wsCom = workspace:FindFirstChild("WorkspaceCom")
         local oldProps = {}
         if wsCom then
@@ -81,20 +81,18 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             attempts = attempts + 1
             selectedName.Text = "Spawning Cage... (Try " .. attempts .. ")"
             
-            -- Try clicking BigCage directly (since it's a top-level prop)
+            -- Try clicking BigCage directly (if it's already visible on screen)
             if not clickUI(JAIL_PROP) then
-                -- If not found, open the menu and try again
-                clickUI("CategoryQuickSurface")
+                -- Navigate: Back -> Big Structures -> BigCage
+                clickUI("BackButton")
                 task.wait(0.4)
-                if not clickUI(JAIL_CAT) then
-                    if not clickUI("Big") then clickUI("Structure") end
-                end
-                task.wait(0.4)
-                clickUI(JAIL_PROP)
+                clickUI(JAIL_CAT) -- "Big Structures"
+                task.wait(0.5)
+                clickUI(JAIL_PROP) -- "BigCage"
             end
             task.wait(0.5)
             
-            -- Spawn it at your feet
+            -- Raycast at your own feet to spawn it
             local rayParams = RaycastParams.new()
             rayParams.FilterDescendantsInstances = {char}
             rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -104,7 +102,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             local dropPos = hit and hit.Position or myRoot.Position
             
             placer:FireServer(basePart, dropPos)
-            task.wait(1.5) -- Give it time to spawn and let the user spawn a second prop
+            task.wait(1.5)
             
             -- Find ALL new props
             local newProps = {}
@@ -118,13 +116,18 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 end
             end
             
-            if #newProps >= 2 then
-                -- Sort them by DebugId (creation time)
+            -- FIX: Prefer the prop with "bigcage" in its name (that's the cage, prop 2)
+            for _, p in ipairs(newProps) do
+                if string.find(string.lower(p.Name), "bigcage") then
+                    newPropRemote = p:FindFirstChild("SetCurrentCFrame")
+                    break
+                end
+            end
+            
+            -- Fallback: pick the LAST one (most recent) - cage should be newest
+            if not newPropRemote and #newProps >= 1 then
                 table.sort(newProps, function(a, b) return a:GetDebugId() < b:GetDebugId() end)
-                -- Pick the SECOND prop
-                newPropRemote = newProps[2]:FindFirstChild("SetCurrentCFrame")
-            elseif #newProps == 1 then
-                newPropRemote = newProps[1]:FindFirstChild("SetCurrentCFrame")
+                newPropRemote = newProps[#newProps]:FindFirstChild("SetCurrentCFrame")
             end
         end
         
