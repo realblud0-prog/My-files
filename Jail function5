@@ -12,7 +12,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         local myRoot = char:FindFirstChild("HumanoidRootPart")
         if not myRoot then return end
         
-        -- Equip Tool
         local tool = char:FindFirstChild("PropMaker") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("PropMaker"))
         if not tool then 
             ReplicatedStorage.RE["1Too1l"]:InvokeServer("PickingTools", "PropMaker") 
@@ -25,11 +24,9 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         local placer = tool:FindFirstChild("Tool_PropMake")
         if not placer then selectedName.Text = "Error: No placer"; return end
         
-        -- Open Menu
         PROP_MENU:FireServer("OpenPropMenu")
         task.wait(1)
         
-        -- Smart UI Clicker
         local function clickUI(searchName)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
@@ -62,7 +59,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return false
         end
         
-        -- Snapshot old props
         local wsCom = workspace:FindFirstChild("WorkspaceCom")
         local oldProps = {}
         if wsCom then
@@ -73,7 +69,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             end
         end
         
-        -- Spawn cage at MY feet
+        -- ===== SPAWN CAGE (any new prop, no name check) =====
         local cageProp = nil
         local cageRemote = nil
         local cageSpawnPos = nil
@@ -92,7 +88,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             end
             task.wait(0.5)
             
-            -- Spawn at MY feet
             local rayParams = RaycastParams.new()
             rayParams.FilterDescendantsInstances = {char}
             rayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -105,16 +100,14 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             placer:FireServer(basePart, dropPos)
             task.wait(1.5)
             
-            -- Find cage (bigcage name match)
+            -- FIX: detect ANY new prop, don't check name (props are named Prop{PlayerName})
             if wsCom then
                 for _, cat in pairs(wsCom:GetChildren()) do
                     for _, p in pairs(cat:GetChildren()) do
                         if not oldProps[p] and p:FindFirstChild("SetCurrentCFrame") then
-                            if string.find(string.lower(p.Name), "bigcage") then
-                                cageProp = p
-                                cageRemote = p:FindFirstChild("SetCurrentCFrame")
-                                break
-                            end
+                            cageProp = p
+                            cageRemote = p:FindFirstChild("SetCurrentCFrame")
+                            break
                         end
                     end
                     if cageRemote then break end
@@ -127,7 +120,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return
         end
         
-        -- Move cage ONCE to target's ground position
+        -- ===== MOVE CAGE ONCE: me -> target, then STOP =====
         selectedName.Text = "Moving cage to target..."
         
         local tRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
@@ -136,14 +129,12 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return
         end
         
-        -- Get ground position under target (same way we spawned)
         local rayParams2 = RaycastParams.new()
         rayParams2.FilterDescendantsInstances = {target.Character}
         rayParams2.FilterType = Enum.RaycastFilterType.Exclude
         local tHit = workspace:Raycast(tRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams2)
         local cageTargetPos = tHit and tHit.Position or tRoot.Position
         
-        -- Tween the cage from my feet to target's feet (1 second)
         local steps = 20
         for i = 1, steps do
             local alpha = i / steps
@@ -154,11 +145,10 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             task.wait(0.05)
         end
         
-        -- Cage stops moving here. Save its final position.
         local cageFinalPos = cageTargetPos
         
-        -- Now wait for the chair (second prop, any type/name — don't check)
-        selectedName.Text = "Drop chair/cushion now!"
+        -- ===== WAIT FOR CHAIR (second new prop, any type) =====
+        selectedName.Text = "Spawn chair/cushion now!"
         selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
         
         local chairProp = nil
@@ -180,10 +170,11 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             end
         end
         
-        selectedName.Text = "Waiting for sit on " .. target.Name
+        selectedName.Text = "Chair active. Waiting for sit..."
         selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
         
-        -- When target sits on chair, move CHAIR to cage center (traps them inside)
+        -- ===== CHAIR CHASES TARGET; WHEN THEY SIT, CHAIR MOVES TO CAGE =====
+        local hasTrapped = false
         activeTraps[target] = RunService.Heartbeat:Connect(function()
             if not target or not target.Character then return end
             local tR = target.Character:FindFirstChild("HumanoidRootPart")
@@ -207,8 +198,17 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 pcall(function()
                     chairRemote:InvokeServer(CFrame.new(cagePos))
                 end)
-                selectedName.Text = "TRAPPED: " .. target.Name
-                selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
+                if not hasTrapped then
+                    hasTrapped = true
+                    selectedName.Text = "TRAPPED: " .. target.Name
+                    selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
+                end
+            else
+                -- Chair chases target on ground
+                local chasePos = tR.CFrame * CFrame.new(0, -2.5, 0)
+                pcall(function()
+                    chairRemote:InvokeServer(chasePos)
+                end)
             end
         end)
     end)
