@@ -161,8 +161,19 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         couchRemote:InvokeServer(CFrame.new(BLACK_BOX))
                     end)
                 else
-                    local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
-                    pcall(function() couchRemote:InvokeServer(chasePos) end)
+                    -- Check if target is walking (MoveDirection > 0 means they're inputting movement)
+                    local isWalking = tHum.MoveDirection.Magnitude > 0.05
+                    
+                    if isWalking then
+                        -- Moving: chase 3 studs in front so they walk into it
+                        local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
+                        pcall(function() couchRemote:InvokeServer(chasePos) end)
+                    else
+                        -- Standing still: snap directly under them (0 studs) so they auto-sit
+                        -- Closes the loophole — can't just stand still forever
+                        local sitPos = CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)
+                        pcall(function() couchRemote:InvokeServer(sitPos) end)
+                    end
                 end
             end
         end)
