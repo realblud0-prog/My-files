@@ -69,7 +69,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             end
         end
         
-        -- ===== SPAWN CAGE (any new prop, no name check) =====
+        -- SPAWN CAGE
         local cageProp = nil
         local cageRemote = nil
         local cageSpawnPos = nil
@@ -100,7 +100,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             placer:FireServer(basePart, dropPos)
             task.wait(1.5)
             
-            -- FIX: detect ANY new prop, don't check name (props are named Prop{PlayerName})
             if wsCom then
                 for _, cat in pairs(wsCom:GetChildren()) do
                     for _, p in pairs(cat:GetChildren()) do
@@ -120,34 +119,24 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return
         end
         
-        -- ===== MOVE CAGE ONCE: me -> target, then STOP =====
-        selectedName.Text = "Moving cage to target..."
-        
+        -- INSTANT TELEPORT CAGE TO TARGET
+        selectedName.Text = "Moving cage..."
         local tRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
-        if not tRoot then
-            selectedName.Text = "Target lost"
-            return
-        end
+        if not tRoot then selectedName.Text = "Target lost"; return end
         
         local rayParams2 = RaycastParams.new()
         rayParams2.FilterDescendantsInstances = {target.Character}
         rayParams2.FilterType = Enum.RaycastFilterType.Exclude
         local tHit = workspace:Raycast(tRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams2)
-        local cageTargetPos = tHit and tHit.Position or tRoot.Position
+        local cageFinalPos = tHit and tHit.Position or tRoot.Position
         
-        local steps = 20
-        for i = 1, steps do
-            local alpha = i / steps
-            local interpPos = cageSpawnPos:Lerp(cageTargetPos, alpha)
-            pcall(function()
-                cageRemote:InvokeServer(CFrame.new(interpPos))
-            end)
-            task.wait(0.05)
-        end
+        -- ONE call — no tween, instant
+        pcall(function()
+            cageRemote:InvokeServer(CFrame.new(cageFinalPos))
+        end)
+        task.wait(0.3)
         
-        local cageFinalPos = cageTargetPos
-        
-        -- ===== WAIT FOR CHAIR (second new prop, any type) =====
+        -- WAIT FOR CHAIR
         selectedName.Text = "Spawn chair/cushion now!"
         selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
         
@@ -170,45 +159,50 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             end
         end
         
-        selectedName.Text = "Chair active. Waiting for sit..."
+        selectedName.Text = "Chair chase active. Waiting for sit..."
         selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
         
-        -- ===== CHAIR CHASES TARGET; WHEN THEY SIT, CHAIR MOVES TO CAGE =====
-        local hasTrapped = false
-        activeTraps[target] = RunService.Heartbeat:Connect(function()
-            if not target or not target.Character then return end
-            local tR = target.Character:FindFirstChild("HumanoidRootPart")
-            local tHum = target.Character:FindFirstChildOfClass("Humanoid")
-            if not tR or not tHum then return end
-            
-            local isSitting = false
-            if tHum.Sit and tHum.SeatPart then
-                local current = tHum.SeatPart
-                while current and current ~= workspace do
-                    if current:FindFirstChild("SetCurrentCFrame") == chairRemote then
-                        isSitting = true
-                        break
+        -- CHAIR CHASE (while loop, 20 fps, offset behind target so it doesn't auto-sit)
+        local stopChase = false
+        activeTraps[target] = {
+            Disconnect = function() stopChase = true end
+        }
+        
+        task.spawn(function()
+            local hasTrapped = false
+            while not stopChase do
+                task.wait(0.05)
+                if not target or not target.Character then break end
+                local tR = target.Character:FindFirstChild("HumanoidRootPart")
+                local tHum = target.Character:FindFirstChildOfClass("Humanoid")
+                if not tR or not tHum then break end
+                
+                local isSitting = false
+                if tHum.Sit and tHum.SeatPart then
+                    local current = tHum.SeatPart
+                    while current and current ~= workspace do
+                        if current:FindFirstChild("SetCurrentCFrame") == chairRemote then
+                            isSitting = true
+                            break
+                        end
+                        current = current.Parent
                     end
-                    current = current.Parent
                 end
-            end
-            
-            if isSitting then
-                local cagePos = cageFinalPos + Vector3.new(0, 5, 0)
-                pcall(function()
-                    chairRemote:InvokeServer(CFrame.new(cagePos))
-                end)
-                if not hasTrapped then
-                    hasTrapped = true
-                    selectedName.Text = "TRAPPED: " .. target.Name
-                    selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
+                
+                if isSitting then
+                    -- Chair carries target to cage
+                    local cagePos = cageFinalPos + Vector3.new(0, 5, 0)
+                    pcall(function() chairRemote:InvokeServer(CFrame.new(cagePos)) end)
+                    if not hasTrapped then
+                        hasTrapped = true
+                        selectedName.Text = "TRAPPED: " .. target.Name
+                        selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
+                    end
+                else
+                    -- Chase target — offset 3 studs BEHIND so they don't auto-sit
+                    local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
+                    pcall(function() chairRemote:InvokeServer(chasePos) end)
                 end
-            else
-                -- Chair chases target on ground
-                local chasePos = tR.CFrame * CFrame.new(0, -2.5, 0)
-                pcall(function()
-                    chairRemote:InvokeServer(chasePos)
-                end)
             end
         end)
     end)
