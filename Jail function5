@@ -130,7 +130,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         local tHit = workspace:Raycast(tRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams2)
         local cageFinalPos = tHit and tHit.Position or tRoot.Position
         
-        -- ONE call — no tween, instant
         pcall(function()
             cageRemote:InvokeServer(CFrame.new(cageFinalPos))
         end)
@@ -162,7 +161,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         selectedName.Text = "Chair chase active. Waiting for sit..."
         selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
         
-        -- CHAIR CHASE (while loop, 20 fps, offset behind target so it doesn't auto-sit)
+        -- CHAIR CHASE
         local stopChase = false
         activeTraps[target] = {
             Disconnect = function() stopChase = true end
@@ -199,9 +198,18 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
                     end
                 else
-                    -- Chase target — offset 3 studs BEHIND so they don't auto-sit
-                    local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
-                    pcall(function() chairRemote:InvokeServer(chasePos) end)
+                    -- Check if target is walking
+                    local isWalking = tHum.MoveDirection.Magnitude > 0.05
+                    
+                    if isWalking then
+                        -- Walking: chase 3 studs ahead so they walk into it
+                        local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
+                        pcall(function() chairRemote:InvokeServer(chasePos) end)
+                    else
+                        -- Standing still: snap directly under them (0 XZ offset) so they auto-sit
+                        local sitPos = CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)
+                        pcall(function() chairRemote:InvokeServer(sitPos) end)
+                    end
                 end
             end
         end)
