@@ -460,7 +460,7 @@ local actions = {
 }
 
 local PREMIUM_LOCK_DECAL = "rbxassetid://15117261700"
-local isBasicUser = (LocalPlayerRank == "BasicUser")
+local isBasicUser = (LocalPlayerRank == " Basic User")
 
 local actionButtons = {}
 for index, action in ipairs(actions) do
