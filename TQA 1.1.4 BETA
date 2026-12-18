@@ -1,4 +1,4 @@
--- ===== Quarters Admin v1.1.4 (Made by Quarter Eggplant)=====
+-- ===== Quarters Admin v1.1.5 (Tier-Gated Functions) =====
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,9 +21,9 @@ local LocalPlayerRank = "Unknown"
 
 local RankData = {
     { File = "owner.txt", Name = "Owner", Color = Color3.fromRGB(255, 50, 50) },
-    { File = "admin.txt", Name = "Admin", Color = Color3.fromRGB(255, 200, 50) },
-    { File = "premium.txt", Name = "Premium", Color = Color3.fromRGB(180, 50, 255) },
-    { File = "basic.txt", Name = "Basic", Color = Color3.fromRGB(50, 150, 255) }
+    { File = "admin.txt", Name = "AdminUser", Color = Color3.fromRGB(255, 200, 50) },
+    { File = "premium.txt", Name = "PremiumUser", Color = Color3.fromRGB(180, 50, 255) },
+    { File = "basic.txt", Name = "BasicUser", Color = Color3.fromRGB(50, 150, 255) }
 }
 
 local function loadWhitelist()
@@ -335,7 +335,7 @@ end)
 
 create("TextLabel", { Size = UDim2.new(1, 0, 0, 15), Position = UDim2.new(0, 0, 1, -18), BackgroundTransparency = 1, Text = "Now Playing...", TextColor3 = C.Muted, TextSize = 8, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Center }, discFrame)
 
-create("TextLabel", { Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "Thanks for buying Quarters Admin!", TextColor3 = C.Muted, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 4 }, homeContent)
+create("TextLabel", {Size = UDim2.new(1, 0, 0, 40), BackgroundTransparency = 1, Text = "Thanks for buying Quarters Admin!", TextColor3 = C.Muted, Font = Enum.Font.GothamBold, TextSize = 10, TextXAlignment = Enum.TextXAlignment.Center, LayoutOrder = 4 }, homeContent)
 
 -- COMMANDS TAB
 local function label(text, size, color, parent) return create("TextLabel", { Size = UDim2.new(1, 0, 0, size), BackgroundTransparency = 1, Text = text, TextColor3 = color or C.Text, TextSize = 10, Font = Enum.Font.GothamBold, TextXAlignment = Enum.TextXAlignment.Left }, parent) end
@@ -452,40 +452,70 @@ local actions = {
     { name = "Kill", activeName = "Unkill", func = function(t) KillFunc(t, selectedName, activeTraps, LocalPlayer) end, undoFunc = stopTrap },
     { name = "Bring", activeName = "Unbring", func = function(t) BringFunc(t, selectedName, activeTraps, LocalPlayer) end, undoFunc = stopTrap },
     { name = "Fling", activeName = "Unfling", func = function(t) FlingFunc(t, selectedName, activeTraps, LocalPlayer) end, undoFunc = stopTrap },
-    { name = "Ascend", activeName = "Unascend", func = function(t) if AscensionModule then if type(AscensionModule) == "table" and AscensionModule.start then AscensionModule.start(t, selectedName) elseif type(AscensionModule) == "function" then AscensionModule(t, selectedName) end end end, undoFunc = onUnascend },
-    { name = "Glitch", activeName = "Unglitch", func = function(t) GlitchFunc(t, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick) end, undoFunc = stopTrap },
-    { name = "Swap", activeName = "Unswap", func = function(t) SwapFunc(t, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick) end, undoFunc = stopTrap },
+    { name = "Ascend", activeName = "Unascend", func = function(t) if AscensionModule then if type(AscensionModule) == "table" and AscensionModule.start then AscensionModule.start(t, selectedName) elseif type(AscensionModule) == "function" then AscensionModule(t, selectedName) end end end, undoFunc = onUnascend, premiumOnly = true },
+    { name = "Glitch", activeName = "Unglitch", func = function(t) GlitchFunc(t, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick) end, undoFunc = stopTrap, premiumOnly = true },
+    { name = "Swap", activeName = "Unswap", func = function(t) SwapFunc(t, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick) end, undoFunc = stopTrap, premiumOnly = true },
     { name = "View", activeName = "Unview", func = onView, undoFunc = onUnview },
     { name = "Teleport", activeName = "Teleport", func = onTeleport, undoFunc = nil }
 }
+
+local PREMIUM_LOCK_DECAL = "rbxassetid://15117261700"
+local isBasicUser = (LocalPlayerRank == "BasicUser")
 
 local actionButtons = {}
 for index, action in ipairs(actions) do
     local button = makeButton(action.name, actionGrid, 30)
     button.LayoutOrder = index; actionButtons[action.name] = button
     
-    button.MouseButton1Click:Connect(function()
-        if not selectedPlayer then return end
-        if not playerStates[selectedPlayer] then playerStates[selectedPlayer] = {} end
-        local isActive = playerStates[selectedPlayer][action.name]
+    if action.premiumOnly and isBasicUser then
+        -- Premium lock overlay — half-transparent layer + decal centered
+        local lockOverlay = create("TextButton", {
+            Size = UDim2.fromScale(1, 1),
+            BackgroundColor3 = C.Background,
+            BackgroundTransparency = 0.5,
+            Text = "",
+            AutoButtonColor = false,
+            ZIndex = 5,
+        }, button)
+        round(lockOverlay, 8)
         
-        if isActive then
-            if action.undoFunc then 
-                local success, err = pcall(action.undoFunc, selectedPlayer)
-                if not success then warn("Undo Error: " .. tostring(err)) end
-            end
-            playerStates[selectedPlayer][action.name] = false
-            button.Text = action.name; button.TextColor3 = C.Text
-        else
-            local success, err = pcall(action.func, selectedPlayer)
-            if success then
-                playerStates[selectedPlayer][action.name] = true
-                if action.undoFunc then button.Text = action.activeName; button.TextColor3 = C.Red end
+        create("ImageLabel", {
+            Size = UDim2.fromOffset(18, 18),
+            Position = UDim2.fromScale(0.5, 0.5),
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            BackgroundTransparency = 1,
+            Image = PREMIUM_LOCK_DECAL,
+            ScaleType = Enum.ScaleType.Fit,
+            ZIndex = 6,
+        }, lockOverlay)
+        
+        lockOverlay.MouseButton1Click:Connect(function()
+            showNotification("Premium users only")
+        end)
+    else
+        button.MouseButton1Click:Connect(function()
+            if not selectedPlayer then return end
+            if not playerStates[selectedPlayer] then playerStates[selectedPlayer] = {} end
+            local isActive = playerStates[selectedPlayer][action.name]
+            
+            if isActive then
+                if action.undoFunc then 
+                    local success, err = pcall(action.undoFunc, selectedPlayer)
+                    if not success then warn("Undo Error: " .. tostring(err)) end
+                end
+                playerStates[selectedPlayer][action.name] = false
+                button.Text = action.name; button.TextColor3 = C.Text
             else
-                warn("Action Error: " .. tostring(err))
+                local success, err = pcall(action.func, selectedPlayer)
+                if success then
+                    playerStates[selectedPlayer][action.name] = true
+                    if action.undoFunc then button.Text = action.activeName; button.TextColor3 = C.Red end
+                else
+                    warn("Action Error: " .. tostring(err))
+                end
             end
-        end
-    end)
+        end)
+    end
 end
 
 local function selectPlayer(target)
@@ -545,6 +575,7 @@ premiumLabel.LayoutOrder = 1
 
 local premiumDesc = create("TextLabel", { Size = UDim2.new(1, 0, 0, 60), BackgroundTransparency = 1, Text = "This section is exclusively for Premium, Admin, and Owner tier users. More features coming soon.", TextColor3 = C.Muted, Font = Enum.Font.GothamMedium, TextSize = 10, TextWrapped = true, TextXAlignment = Enum.TextXAlignment.Left }, premContent)
 premiumDesc.LayoutOrder = 2
+
 -- ==========================================
 -- CHAT TAB IMPLEMENTATION
 -- ==========================================
@@ -671,7 +702,7 @@ local dragging, dragStart, startPos
 header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
         dragging = true; dragStart = input.Position; startPos = main.Position
-        input.Changed:Connect(function()  if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
     end
 end)
 UserInputService.InputChanged:Connect(function(input)
