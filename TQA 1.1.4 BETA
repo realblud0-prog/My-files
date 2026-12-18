@@ -277,7 +277,7 @@ homeTab.MouseButton1Click:Connect(function() switchTab(homeTab, homeIndicator, h
 cmdTab.MouseButton1Click:Connect(function() switchTab(cmdTab, cmdIndicator, content, homeTab, homeIndicator, homeContent, premTab, premIndicator, premContent, chatTab, chatIndicator, chatContent) end)
 
 premTab.MouseButton1Click:Connect(function() 
-    if LocalPlayerRank == "BasicUser" then
+    if LocalPlayerRank == " Basic User" then
         showNotification("Premium users only")
         return
     end
