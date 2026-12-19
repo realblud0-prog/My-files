@@ -1,11 +1,8 @@
 -- language: Luau, file: Glitch function.lua
--- Bluezy: Sends the target to the black box (X and Y equal)
-
 return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
     local RunService = game:GetService("RunService")
     if not target or activeTraps[target] then return end
     
-    -- Black box — X and Y same number, Z at 0
     local BLACK_BOX = Vector3.new(1e12, 1e12, 0)
     
     task.spawn(function()
@@ -36,17 +33,14 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
             if not menu then return false end
-            
             local btn = menu:FindFirstChild(searchName, true)
             if not btn then
                 for _, d in ipairs(menu:GetDescendants()) do
                     if d:IsA("GuiButton") and (string.lower(d.Name) == string.lower(searchName) or (d:IsA("TextButton") and string.lower(d.Text) == string.lower(searchName))) then
-                        btn = d
-                        break
+                        btn = d; break
                     end
                 end
             end
-            
             if btn then
                 if getconnections then
                     for _, c in ipairs(getconnections(btn.MouseButton1Click)) do
@@ -65,71 +59,46 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         end
         
         local wsCom = workspace:FindFirstChild("WorkspaceCom")
+        local myPropName = "Prop" .. LocalPlayer.Name
         local oldProps = {}
         if wsCom then
-            for _, cat in pairs(wsCom:GetChildren()) do
-                for _, p in pairs(cat:GetChildren()) do
-                    if p:FindFirstChild("SetCurrentCFrame") then oldProps[p] = true end
-                end
+            for _, p in ipairs(wsCom:GetDescendants()) do
+                if p:IsA("Model") and p.Name == myPropName then oldProps[p] = true end
             end
         end
         
-        -- Spawn couch
         local couchProp = nil
-        local couchRemote = nil
         local attempts = 0
-        
-        while not couchRemote and attempts < 5 do
+        while not couchProp and attempts < 5 do
             attempts = attempts + 1
             selectedName.Text = "Spawning Couch... (Try " .. attempts .. ")"
-            
             if not clickUI("FurnitureCouchBrown") then
-                clickUI("BackButton")
-                task.wait(0.4)
-                clickUI("Furniture")
-                task.wait(0.5)
+                clickUI("BackButton"); task.wait(0.4)
+                clickUI("Furniture"); task.wait(0.5)
                 clickUI("FurnitureCouchBrown")
             end
             task.wait(0.5)
-            
             local rayParams = RaycastParams.new()
             rayParams.FilterDescendantsInstances = {char}
             rayParams.FilterType = Enum.RaycastFilterType.Exclude
             local hit = workspace:Raycast(myRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams)
-            
-            local basePart = hit and hit.Instance or workspace.Terrain
-            local dropPos = hit and hit.Position or myRoot.Position
-            
-            placer:FireServer(basePart, dropPos)
+            placer:FireServer(hit and hit.Instance or workspace.Terrain, hit and hit.Position or myRoot.Position)
             task.wait(1.5)
-            
             if wsCom then
-                for _, cat in pairs(wsCom:GetChildren()) do
-                    for _, p in pairs(cat:GetChildren()) do
-                        if not oldProps[p] and p:FindFirstChild("SetCurrentCFrame") then
-                            couchProp = p
-                            couchRemote = p:FindFirstChild("SetCurrentCFrame")
-                            break
-                        end
+                for _, p in ipairs(wsCom:GetDescendants()) do
+                    if p:IsA("Model") and p.Name == myPropName and not oldProps[p] then
+                        couchProp = p; break
                     end
-                    if couchRemote then break end
                 end
             end
         end
         
-        if not couchRemote then
-            selectedName.Text = "Failed to spawn couch"
-            return
-        end
+        if not couchProp then selectedName.Text = "Failed to spawn couch"; return end
         
         selectedName.Text = "Waiting for sit..."
-        selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
-        
         local hasGlitched = false
         local stopChase = false
-        activeTraps[target] = {
-            Disconnect = function() stopChase = true end
-        }
+        activeTraps[target] = { Disconnect = function() stopChase = true end }
         
         task.spawn(function()
             while not stopChase do
@@ -138,17 +107,11 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 local tR = target.Character:FindFirstChild("HumanoidRootPart")
                 local tHum = target.Character:FindFirstChildOfClass("Humanoid")
                 if not tR or not tHum then break end
+                if not couchProp or not couchProp.Parent then break end
                 
                 local isSitting = false
                 if tHum.Sit and tHum.SeatPart then
-                    local current = tHum.SeatPart
-                    while current and current ~= workspace do
-                        if current:FindFirstChild("SetCurrentCFrame") == couchRemote then
-                            isSitting = true
-                            break
-                        end
-                        current = current.Parent
-                    end
+                    if tHum.SeatPart:IsDescendantOf(couchProp) then isSitting = true end
                 end
                 
                 if isSitting then
@@ -157,22 +120,13 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         selectedName.Text = "GLITCHING: " .. target.Name
                         selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
                     end
-                    pcall(function()
-                        couchRemote:InvokeServer(CFrame.new(BLACK_BOX))
-                    end)
+                    pcall(function() couchProp:PivotTo(CFrame.new(BLACK_BOX)) end)
                 else
-                    -- Check if target is walking (MoveDirection > 0 means they're inputting movement)
                     local isWalking = tHum.MoveDirection.Magnitude > 0.05
-                    
                     if isWalking then
-                        -- Moving: chase 3 studs in front so they walk into it
-                        local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
-                        pcall(function() couchRemote:InvokeServer(chasePos) end)
+                        pcall(function() couchProp:PivotTo(tR.CFrame * CFrame.new(0, -2.5, -3)) end)
                     else
-                        -- Standing still: snap directly under them (0 studs) so they auto-sit
-                        -- Closes the loophole — can't just stand still forever
-                        local sitPos = CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)
-                        pcall(function() couchRemote:InvokeServer(sitPos) end)
+                        pcall(function() couchProp:PivotTo(CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
                     end
                 end
             end
