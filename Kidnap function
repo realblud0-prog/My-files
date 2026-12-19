@@ -1,5 +1,5 @@
 -- language: Luau, file: Kidnap function.lua
--- RFE Edition: PivotTo for prop movement, name-based detection
+-- PivotTo edition: couch grab + void execution use direct PivotTo
 
 return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
     local RunService = game:GetService("RunService")
@@ -88,7 +88,7 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                 selectedName.Text = "Drop sofa to SNATCH!"
                 selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
                 
-                -- FIX 1: Snapshot by Model + name, not SetCurrentCFrame
+                -- Snapshot existing props by name (not by SetCurrentCFrame — that remote is gone)
                 local wsCom = workspace:FindFirstChild("WorkspaceCom")
                 local myPropName = "Prop" .. LocalPlayer.Name
                 local knownProps = {}
@@ -135,7 +135,6 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                     
                     if not isSnapped then
                         local grabPos = CFrame.new(tR.Position - Vector3.new(0, 2.5, 0))
-                        -- FIX 2: PivotTo instead of InvokeServer
                         task.spawn(function()
                             pcall(function() grabbedProp:PivotTo(grabPos) end)
                         end)
@@ -198,7 +197,6 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                                         local randomSpin = CFrame.Angles(math.sin(speed) * 5, math.cos(speed) * 5, math.tan(speed) * 0.5)
                                         local killPos = currentRoot.CFrame * randomSpin
                                         
-                                        -- FIX 3: PivotTo for kill + void
                                         task.spawn(function()
                                             pcall(function() grabbedProp:PivotTo(killPos) end)
                                         end)
@@ -214,7 +212,6 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                         end)
                         table.insert(activeVanTraps[target].connections, fleeConn)
                     else
-                        -- FIX 4: all three prop moves use PivotTo
                         if tHum.Sit then
                             task.spawn(function()
                                 pcall(function() grabbedProp:PivotTo(cargoPos) end)
