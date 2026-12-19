@@ -1,4 +1,4 @@
--- ===== Quarters Admin v1.1.5 (Tier-Gated Functions) =====
+-- ===== Quarters Admin v1.1.5 Beta =====
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -138,7 +138,7 @@ local CAR_SPAWN = RE:FindFirstChild("1Ca1r")
 local JAIL_PROP, JAIL_CAT = "BigCage", "Big Structures"
 
 local JailFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Jail%20function5"))()
-local KidnapFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Kidnap%20function"))()
+local KidnapFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Kidnap%20function2"))()
 local KillFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Kill%20function3"))()
 local BringFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Bring%20function2"))()
 local FlingFunc = loadstring(game:HttpGet("https://raw.githubusercontent.com/realblud0-prog/My-files/refs/heads/main/Fling%20function5"))()
