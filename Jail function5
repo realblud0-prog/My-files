@@ -62,14 +62,13 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         local wsCom = workspace:FindFirstChild("WorkspaceCom")
         local oldProps = {}
         if wsCom then
-            for _, cat in pairs(wsCom:GetChildren()) do
-                for _, p in pairs(cat:GetChildren()) do
-                    if p:FindFirstChild("SetCurrentCFrame") then oldProps[p] = true end
+            for _, p in ipairs(wsCom:GetDescendants()) do
+                if p:IsA("Model") and p:FindFirstChild("SetCurrentCFrame", true) then
+                    oldProps[p] = true
                 end
             end
         end
         
-        -- SPAWN CAGE
         local cageProp = nil
         local cageRemote = nil
         local cageSpawnPos = nil
@@ -101,15 +100,15 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             task.wait(1.5)
             
             if wsCom then
-                for _, cat in pairs(wsCom:GetChildren()) do
-                    for _, p in pairs(cat:GetChildren()) do
-                        if not oldProps[p] and p:FindFirstChild("SetCurrentCFrame") then
+                for _, p in ipairs(wsCom:GetDescendants()) do
+                    if not oldProps[p] and p:IsA("Model") then
+                        local remote = p:FindFirstChild("SetCurrentCFrame", true)
+                        if remote then
                             cageProp = p
-                            cageRemote = p:FindFirstChild("SetCurrentCFrame")
+                            cageRemote = remote
                             break
                         end
                     end
-                    if cageRemote then break end
                 end
             end
         end
@@ -119,7 +118,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return
         end
         
-        -- INSTANT TELEPORT CAGE TO TARGET
         selectedName.Text = "Moving cage..."
         local tRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
         if not tRoot then selectedName.Text = "Target lost"; return end
@@ -135,7 +133,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         end)
         task.wait(0.3)
         
-        -- WAIT FOR CHAIR
         selectedName.Text = "Spawn chair/cushion now!"
         selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
         
@@ -145,15 +142,15 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         while not chairRemote do
             task.wait(0.1)
             if wsCom then
-                for _, cat in pairs(wsCom:GetChildren()) do
-                    for _, p in pairs(cat:GetChildren()) do
-                        if not oldProps[p] and p ~= cageProp and p:FindFirstChild("SetCurrentCFrame") then
+                for _, p in ipairs(wsCom:GetDescendants()) do
+                    if not oldProps[p] and p ~= cageProp and p:IsA("Model") then
+                        local remote = p:FindFirstChild("SetCurrentCFrame", true)
+                        if remote then
                             chairProp = p
-                            chairRemote = p:FindFirstChild("SetCurrentCFrame")
+                            chairRemote = remote
                             break
                         end
                     end
-                    if chairRemote then break end
                 end
             end
         end
@@ -161,7 +158,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         selectedName.Text = "Chair chase active. Waiting for sit..."
         selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
         
-        -- CHAIR CHASE
         local stopChase = false
         activeTraps[target] = {
             Disconnect = function() stopChase = true end
@@ -180,7 +176,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 if tHum.Sit and tHum.SeatPart then
                     local current = tHum.SeatPart
                     while current and current ~= workspace do
-                        if current:FindFirstChild("SetCurrentCFrame") == chairRemote then
+                        if current:FindFirstChild("SetCurrentCFrame", true) == chairRemote then
                             isSitting = true
                             break
                         end
@@ -189,7 +185,6 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 end
                 
                 if isSitting then
-                    -- Chair carries target to cage
                     local cagePos = cageFinalPos + Vector3.new(0, 5, 0)
                     pcall(function() chairRemote:InvokeServer(CFrame.new(cagePos)) end)
                     if not hasTrapped then
@@ -198,15 +193,12 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
                     end
                 else
-                    -- Check if target is walking
                     local isWalking = tHum.MoveDirection.Magnitude > 0.05
                     
                     if isWalking then
-                        -- Walking: chase 3 studs ahead so they walk into it
                         local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
                         pcall(function() chairRemote:InvokeServer(chasePos) end)
                     else
-                        -- Standing still: snap directly under them (0 XZ offset) so they auto-sit
                         local sitPos = CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)
                         pcall(function() chairRemote:InvokeServer(sitPos) end)
                     end
