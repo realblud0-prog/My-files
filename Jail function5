@@ -1,4 +1,6 @@
 -- language: Luau, file: Jail function5.lua
+-- RFE Edition: uses PivotTo instead of SetCurrentCFrame remote
+
 return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
     local RunService = game:GetService("RunService")
     if not target or activeTraps[target] then return end
@@ -59,22 +61,23 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             return false
         end
         
+        -- Snapshot: any Model named Prop{LocalPlayer.Name} in WorkspaceCom
         local wsCom = workspace:FindFirstChild("WorkspaceCom")
+        local myPropName = "Prop" .. LocalPlayer.Name
         local oldProps = {}
         if wsCom then
             for _, p in ipairs(wsCom:GetDescendants()) do
-                if p:IsA("Model") and p:FindFirstChild("SetCurrentCFrame", true) then
+                if p:IsA("Model") and p.Name == myPropName then
                     oldProps[p] = true
                 end
             end
         end
         
+        -- SPAWN CAGE
         local cageProp = nil
-        local cageRemote = nil
-        local cageSpawnPos = nil
         local attempts = 0
         
-        while not cageRemote and attempts < 5 do
+        while not cageProp and attempts < 5 do
             attempts = attempts + 1
             selectedName.Text = "Spawning Cage... (Try " .. attempts .. ")"
             
@@ -94,30 +97,27 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
             
             local basePart = hit and hit.Instance or workspace.Terrain
             local dropPos = hit and hit.Position or myRoot.Position
-            cageSpawnPos = dropPos
             
             placer:FireServer(basePart, dropPos)
             task.wait(1.5)
             
+            -- Detection: new Model with our prop name
             if wsCom then
                 for _, p in ipairs(wsCom:GetDescendants()) do
-                    if not oldProps[p] and p:IsA("Model") then
-                        local remote = p:FindFirstChild("SetCurrentCFrame", true)
-                        if remote then
-                            cageProp = p
-                            cageRemote = remote
-                            break
-                        end
+                    if p:IsA("Model") and p.Name == myPropName and not oldProps[p] then
+                        cageProp = p
+                        break
                     end
                 end
             end
         end
         
-        if not cageRemote then
+        if not cageProp then
             selectedName.Text = "Failed to spawn cage"
             return
         end
         
+        -- INSTANT TELEPORT CAGE TO TARGET via PivotTo (RFE)
         selectedName.Text = "Moving cage..."
         local tRoot = target.Character and target.Character:FindFirstChild("HumanoidRootPart")
         if not tRoot then selectedName.Text = "Target lost"; return end
@@ -129,27 +129,23 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         local cageFinalPos = tHit and tHit.Position or tRoot.Position
         
         pcall(function()
-            cageRemote:InvokeServer(CFrame.new(cageFinalPos))
+            cageProp:PivotTo(CFrame.new(cageFinalPos))
         end)
         task.wait(0.3)
         
+        -- WAIT FOR CHAIR
         selectedName.Text = "Spawn chair/cushion now!"
         selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
         
         local chairProp = nil
-        local chairRemote = nil
         
-        while not chairRemote do
+        while not chairProp do
             task.wait(0.1)
             if wsCom then
                 for _, p in ipairs(wsCom:GetDescendants()) do
-                    if not oldProps[p] and p ~= cageProp and p:IsA("Model") then
-                        local remote = p:FindFirstChild("SetCurrentCFrame", true)
-                        if remote then
-                            chairProp = p
-                            chairRemote = remote
-                            break
-                        end
+                    if p:IsA("Model") and p.Name == myPropName and not oldProps[p] and p ~= cageProp then
+                        chairProp = p
+                        break
                     end
                 end
             end
@@ -158,6 +154,7 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
         selectedName.Text = "Chair chase active. Waiting for sit..."
         selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
         
+        -- CHAIR CHASE
         local stopChase = false
         activeTraps[target] = {
             Disconnect = function() stopChase = true end
@@ -171,22 +168,19 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                 local tR = target.Character:FindFirstChild("HumanoidRootPart")
                 local tHum = target.Character:FindFirstChildOfClass("Humanoid")
                 if not tR or not tHum then break end
+                if not chairProp or not chairProp.Parent then break end
                 
+                -- Sit check via descendant instead of remote comparison
                 local isSitting = false
                 if tHum.Sit and tHum.SeatPart then
-                    local current = tHum.SeatPart
-                    while current and current ~= workspace do
-                        if current:FindFirstChild("SetCurrentCFrame", true) == chairRemote then
-                            isSitting = true
-                            break
-                        end
-                        current = current.Parent
+                    if tHum.SeatPart:IsDescendantOf(chairProp) then
+                        isSitting = true
                     end
                 end
                 
                 if isSitting then
                     local cagePos = cageFinalPos + Vector3.new(0, 5, 0)
-                    pcall(function() chairRemote:InvokeServer(CFrame.new(cagePos)) end)
+                    pcall(function() chairProp:PivotTo(CFrame.new(cagePos)) end)
                     if not hasTrapped then
                         hasTrapped = true
                         selectedName.Text = "TRAPPED: " .. target.Name
@@ -197,10 +191,10 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                     
                     if isWalking then
                         local chasePos = tR.CFrame * CFrame.new(0, -2.5, -3)
-                        pcall(function() chairRemote:InvokeServer(chasePos) end)
+                        pcall(function() chairProp:PivotTo(chasePos) end)
                     else
                         local sitPos = CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)
-                        pcall(function() chairRemote:InvokeServer(sitPos) end)
+                        pcall(function() chairProp:PivotTo(sitPos) end)
                     end
                 end
             end
