@@ -1,9 +1,18 @@
 -- language: Luau, file: Kidnap function.lua
--- PivotTo edition: couch grab + void execution use direct PivotTo
+-- PropEditable_Request edition
 
 return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
     local RunService = game:GetService("RunService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
     if not target or activeVanTraps[target] then return end
+    
+    local PROP_ENGINE = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PropEditable_Request")
+    
+    local function setCF(prop, cf)
+        pcall(function()
+            PROP_ENGINE:InvokeServer("SetCurrentCFrame", prop, cf)
+        end)
+    end
     
     task.spawn(function()
         selectedName.Text = "Spawning Van..."
@@ -23,8 +32,7 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
             task.wait(0.1)
             for _, v in ipairs(workspace:GetDescendants()) do
                 if v:IsA("Model") and v:FindFirstChildWhichIsA("VehicleSeat", true) and not oldVans[v] then
-                    myVan = v
-                    break
+                    myVan = v; break
                 end
             end
             if myVan then break end
@@ -88,7 +96,6 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                 selectedName.Text = "Drop sofa to SNATCH!"
                 selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
                 
-                -- Name-based snapshot (SetCurrentCFrame is dead post-Christmas)
                 local wsCom = workspace:FindFirstChild("WorkspaceCom")
                 local myPropName = "Prop" .. LocalPlayer.Name
                 local knownProps = {}
@@ -108,8 +115,7 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                     if wsCom then
                         for _, p in ipairs(wsCom:GetDescendants()) do
                             if p:IsA("Model") and p.Name == myPropName and not knownProps[p] then
-                                triggerProp = p
-                                break
+                                triggerProp = p; break
                             end
                         end
                     end
@@ -120,12 +126,12 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                 selectedName.Text = "SNATCHING..."
                 selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
                 
-                local isSnapped = false
                 local grabbedProp = triggerProp
+                local isSnapped = false
                 local trackConn
                 
                 trackConn = RunService.Heartbeat:Connect(function()
-                    if not target or not target.Character then return end
+                    if not target or not target.Character then trackConn:Disconnect(); return end
                     local tHum = target.Character:FindFirstChildOfClass("Humanoid")
                     local tR = target.Character:FindFirstChild("HumanoidRootPart")
                     if not tHum or not tR then return end
@@ -135,9 +141,7 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                     
                     if not isSnapped then
                         local grabPos = CFrame.new(tR.Position - Vector3.new(0, 2.5, 0))
-                        task.spawn(function()
-                            pcall(function() grabbedProp:PivotTo(grabPos) end)
-                        end)
+                        task.spawn(function() setCF(grabbedProp, grabPos) end)
                         isSnapped = true
                         selectedName.Text = "YANKED! DRIVING AWAY..."
                         
@@ -197,12 +201,8 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                                         local randomSpin = CFrame.Angles(math.sin(speed) * 5, math.cos(speed) * 5, math.tan(speed) * 0.5)
                                         local killPos = currentRoot.CFrame * randomSpin
                                         
-                                        task.spawn(function()
-                                            pcall(function() grabbedProp:PivotTo(killPos) end)
-                                        end)
-                                        task.spawn(function()
-                                            pcall(function() grabbedProp:PivotTo(voidCFrame) end)
-                                        end)
+                                        task.spawn(function() setCF(grabbedProp, killPos) end)
+                                        task.spawn(function() setCF(grabbedProp, voidCFrame) end)
                                         task.wait(0.05)
                                     end
                                     selectedName.Text = "TARGET EXECUTED & VOIDED"
@@ -213,18 +213,12 @@ return function(target, selectedName, activeVanTraps, CAR_SPAWN, LocalPlayer)
                         table.insert(activeVanTraps[target].connections, fleeConn)
                     else
                         if tHum.Sit then
-                            task.spawn(function()
-                                pcall(function() grabbedProp:PivotTo(cargoPos) end)
-                            end)
+                            task.spawn(function() setCF(grabbedProp, cargoPos) end)
                         else
                             local feetPos = CFrame.new(tR.Position - Vector3.new(0, 3.2, 0))
-                            task.spawn(function()
-                                pcall(function() grabbedProp:PivotTo(feetPos) end)
-                            end)
+                            task.spawn(function() setCF(grabbedProp, feetPos) end)
                             task.wait(0.03)
-                            task.spawn(function()
-                                pcall(function() grabbedProp:PivotTo(cargoPos) end)
-                            end)
+                            task.spawn(function() setCF(grabbedProp, cargoPos) end)
                         end
                     end
                 end)
