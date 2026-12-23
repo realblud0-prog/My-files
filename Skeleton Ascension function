@@ -1,73 +1,44 @@
--- language: Luau, file: Skeleton Ascension function.lua
--- PivotTo edition: prop movement via direct CFrame, no remote
+-- language: Luau, file: Bring function2.lua
+-- PropEditable_Request edition
 
-local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local RunService = game:GetService("RunService")
-local SoundService = game:GetService("SoundService")
-
-local LocalPlayer = Players.LocalPlayer
-
-local activeConnection = nil
-local trackedProps = {}
-
-return {
-    start = function(targetPlayer, statusLabel)
-        if not targetPlayer or not targetPlayer.Character then
-            if statusLabel then statusLabel.Text = "No target" end
-            return
-        end
-
-        local wsCom = workspace:FindFirstChild("WorkspaceCom")
-        if not wsCom then
-            if statusLabel then statusLabel.Text = "No WorkspaceCom" end
-            return
-        end
-
-        local myPropName = "Prop" .. LocalPlayer.Name
-
-        -- Sound setup
-        local oldSound = SoundService:FindFirstChild("AscensionSound")
-        if oldSound then oldSound:Destroy() end
-        local sound = Instance.new("Sound")
-        sound.Name = "AscensionSound"
-        sound.SoundId = "rbxassetid://1840524246"
-        sound.Looped = true
-        sound.Volume = 2
-        sound.Parent = SoundService
-
-        -- Equip PropMaker
+return function(target, selectedName, activeTraps, LocalPlayer)
+    local RunService = game:GetService("RunService")
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    local PROP_MENU = ReplicatedStorage:WaitForChild("RE"):WaitForChild("1Clea1rTool1s")
+    local PROP_ENGINE = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PropEditable_Request")
+    
+    if not target or activeTraps[target] then return end
+    
+    local function setCF(prop, cf)
+        pcall(function()
+            PROP_ENGINE:InvokeServer("SetCurrentCFrame", prop, cf)
+        end)
+    end
+    
+    task.spawn(function()
+        selectedName.Text = "Preparing Bring..."
+        selectedName.TextColor3 = Color3.fromRGB(91, 99, 155)
+        
         local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
         local hum = char:WaitForChild("Humanoid")
         local myRoot = char:FindFirstChild("HumanoidRootPart")
-        if not myRoot then
-            if statusLabel then statusLabel.Text = "No character" end
-            return
-        end
-
+        if not myRoot then return end
+        
         local tool = char:FindFirstChild("PropMaker") or (LocalPlayer:FindFirstChild("Backpack") and LocalPlayer.Backpack:FindFirstChild("PropMaker"))
-        if not tool then
-            ReplicatedStorage.RE["1Too1l"]:InvokeServer("PickingTools", "PropMaker")
-            task.wait(0.5)
-            tool = LocalPlayer.Backpack:FindFirstChild("PropMaker")
+        if not tool then 
+            ReplicatedStorage.RE["1Too1l"]:InvokeServer("PickingTools", "PropMaker") 
+            task.wait(0.5) 
+            tool = LocalPlayer.Backpack:FindFirstChild("PropMaker") 
         end
-        if not tool then
-            if statusLabel then statusLabel.Text = "No PropMaker" end
-            return
-        end
+        if not tool then selectedName.Text = "Error: No PropMaker"; return end
         if tool.Parent ~= char then pcall(function() hum:EquipTool(tool) end); task.wait(0.3) end
-
+        
         local placer = tool:FindFirstChild("Tool_PropMake")
-        if not placer then
-            if statusLabel then statusLabel.Text = "No placer" end
-            return
-        end
-
-        local PROP_MENU = ReplicatedStorage.RE["1Clea1rTool1s"]
+        if not placer then selectedName.Text = "Error: No placer"; return end
+        
         PROP_MENU:FireServer("OpenPropMenu")
         task.wait(1)
-
-        -- Smart UI clicker (getconnections)
+        
         local function clickUI(searchName)
             local pg = LocalPlayer:FindFirstChild("PlayerGui")
             local menu = pg and pg:FindFirstChild("NoResetGUIHandler", true) and pg.NoResetGUIHandler:FindFirstChild("PropMenuFilter", true)
@@ -96,178 +67,79 @@ return {
             end
             return false
         end
-
-        -- Snapshot existing props by name (not by SetCurrentCFrame — remote is dead)
+        
+        local wsCom = workspace:FindFirstChild("WorkspaceCom")
+        local myPropName = "Prop" .. LocalPlayer.Name
         local oldProps = {}
-        for _, p in ipairs(wsCom:GetDescendants()) do
-            if p:IsA("Model") and p.Name == myPropName then
-                oldProps[p] = true
+        if wsCom then
+            for _, p in ipairs(wsCom:GetDescendants()) do
+                if p:IsA("Model") and p.Name == myPropName then oldProps[p] = true end
             end
         end
-
-        -- Spawn Skeleton
-        if statusLabel then statusLabel.Text = "Spawning Skeleton..." end
-        if not clickUI("DeadSkeletonStandArms") then
-            clickUI("BackButton"); task.wait(0.3)
-            clickUI("Spooky"); task.wait(0.4)
-            clickUI("Dead"); task.wait(0.4)
-            clickUI("DeadSkeletonStandArms")
-        end
-        task.wait(0.4)
-
-        local rayParams = RaycastParams.new()
-        rayParams.FilterDescendantsInstances = {char}
-        rayParams.FilterType = Enum.RaycastFilterType.Exclude
-        local hit = workspace:Raycast(myRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams)
-        local basePart = hit and hit.Instance or workspace.Terrain
-        local dropPos = hit and hit.Position or myRoot.Position
-        placer:FireServer(basePart, dropPos)
-        task.wait(1.5)
-
-        local skeleProp = nil
-        for _, p in ipairs(wsCom:GetDescendants()) do
-            if p:IsA("Model") and p.Name == myPropName and not oldProps[p] then
-                skeleProp = p
-                oldProps[p] = true
-                break
-            end
-        end
-        if not skeleProp then
-            if statusLabel then statusLabel.Text = "Skeleton spawn failed" end
-            return
-        end
-
-        -- Position skeleton at target Y+40, X+10
-        local tRoot = targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-        if not tRoot then
-            if statusLabel then statusLabel.Text = "Target lost" end
-            return
-        end
-        local targetStartPos = tRoot.Position
-        local skeleTargetY = targetStartPos.Y + 40
-        local skelePos = CFrame.new(targetStartPos.X + 10, skeleTargetY, targetStartPos.Z)
-        pcall(function() skeleProp:PivotTo(skelePos) end)
-
-        -- Spawn Couch
-        if statusLabel then statusLabel.Text = "Spawning Couch..." end
-        clickUI("BackButton"); task.wait(0.3)
-        if not clickUI("FurnitureCouchBrown") then
-            clickUI("Furniture"); task.wait(0.4)
-            clickUI("FurnitureCouchBrown")
-        end
-        task.wait(0.4)
-        placer:FireServer(basePart, dropPos)
-        task.wait(1.5)
-
+        
         local couchProp = nil
-        for _, p in ipairs(wsCom:GetDescendants()) do
-            if p:IsA("Model") and p.Name == myPropName and not oldProps[p] then
-                couchProp = p
-                break
+        local attempts = 0
+        while not couchProp and attempts < 5 do
+            attempts = attempts + 1
+            selectedName.Text = "Spawning Couch... (Try " .. attempts .. ")"
+            if not clickUI("FurnitureCouchBrown") then
+                clickUI("BackButton"); task.wait(0.4)
+                clickUI("Furniture"); task.wait(0.5)
+                clickUI("FurnitureCouchBrown")
             end
-        end
-        if not couchProp then
-            if statusLabel then statusLabel.Text = "Couch spawn failed" end
-            return
-        end
-
-        trackedProps = { skeleProp, couchProp }
-
-        local hasAscended = false
-        local hasVoided = false
-        local lockedY = targetStartPos.Y
-        local lockX, lockZ = nil, nil
-        local floatSpeed = 0.15
-
-        if statusLabel then statusLabel.Text = "Waiting for sit..." end
-
-        activeConnection = RunService.Heartbeat:Connect(function()
-            if not targetPlayer or not targetPlayer.Character then return end
-            local tR = targetPlayer.Character:FindFirstChild("HumanoidRootPart")
-            local tHum = targetPlayer.Character:FindFirstChildOfClass("Humanoid")
-            if not tR or not tHum then return end
-            if not couchProp or not couchProp.Parent then return end
-
-            -- Sit check — SeatPart descendant instead of remote comparison
-            local isSitting = false
-            if tHum.Sit and tHum.SeatPart then
-                if tHum.SeatPart:IsDescendantOf(couchProp) then
-                    isSitting = true
+            task.wait(0.5)
+            local rayParams = RaycastParams.new()
+            rayParams.FilterDescendantsInstances = {char}
+            rayParams.FilterType = Enum.RaycastFilterType.Exclude
+            local hit = workspace:Raycast(myRoot.Position + Vector3.new(0, 5, 0), Vector3.new(0, -50, 0), rayParams)
+            placer:FireServer(hit and hit.Instance or workspace.Terrain, hit and hit.Position or myRoot.Position)
+            task.wait(1.5)
+            if wsCom then
+                for _, p in ipairs(wsCom:GetDescendants()) do
+                    if p:IsA("Model") and p.Name == myPropName and not oldProps[p] then
+                        couchProp = p; break
+                    end
                 end
             end
-
-            if isSitting and not hasAscended then
-                hasAscended = true
-                lockedY = tR.Position.Y
-                lockX, lockZ = tR.Position.X, tR.Position.Z
-                if statusLabel then statusLabel.Text = "ASCENDING: " .. targetPlayer.Name end
-                if not sound.IsPlaying then sound:Play() end
-            end
-
-            if hasAscended then
-                if not hasVoided then
-                    if isSitting then
-                        -- Rising — locked X/Z, incrementing Y
-                        lockedY = lockedY + floatSpeed
-                        local couchPos = CFrame.new(lockX, lockedY, lockZ)
-                        pcall(function() couchProp:PivotTo(couchPos) end)
+        end
+        
+        if not couchProp then selectedName.Text = "Failed to spawn couch"; return end
+        
+        selectedName.Text = "Waiting for sit..."
+        local hasBrought = false
+        local stopChase = false
+        activeTraps[target] = { Disconnect = function() stopChase = true end }
+        
+        task.spawn(function()
+            while not stopChase do
+                task.wait(0.05)
+                if not target or not target.Character then break end
+                local tR = target.Character:FindFirstChild("HumanoidRootPart")
+                local tHum = target.Character:FindFirstChildOfClass("Humanoid")
+                if not tR or not tHum then break end
+                if not couchProp or not couchProp.Parent then break end
+                
+                local isSitting = false
+                if tHum.Sit and tHum.SeatPart then
+                    if tHum.SeatPart:IsDescendantOf(couchProp) then isSitting = true end
+                end
+                
+                if isSitting then
+                    if not hasBrought then
+                        hasBrought = true
+                        selectedName.Text = "BROUGHT: " .. target.Name
+                        selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
+                    end
+                    task.spawn(function() setCF(couchProp, myRoot.CFrame * CFrame.new(0, 0, 3)) end)
+                else
+                    local isWalking = tHum.MoveDirection.Magnitude > 0.05
+                    if isWalking then
+                        task.spawn(function() setCF(couchProp, tR.CFrame * CFrame.new(0, -2.5, -3)) end)
                     else
-                        -- They jumped off — chase on ground, preserve lockedY
-                        local predictedCF = tR.CFrame + (tR.AssemblyLinearVelocity * 0.175)
-                        local isWalking = tHum.MoveDirection.Magnitude > 0.05
-
-                        if isWalking then
-                            -- 3 studs ahead so they walk into it
-                            local chaseCF = predictedCF * CFrame.new(0, -2.5, -3)
-                            pcall(function() couchProp:PivotTo(chaseCF) end)
-                        else
-                            -- 0 studs under for auto-sit
-                            local sitCF = CFrame.new(predictedCF.Position.X, predictedCF.Position.Y - 2.5, predictedCF.Position.Z)
-                            pcall(function() couchProp:PivotTo(sitCF) end)
-                        end
-                        lockX, lockZ = predictedCF.Position.X, predictedCF.Position.Z
+                        task.spawn(function() setCF(couchProp, CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
                     end
-
-                    if lockedY >= skeleTargetY then
-                        hasVoided = true
-                        if statusLabel then statusLabel.Text = "Reached skeleton. Voiding..." end
-                    end
-                else
-                    -- Voided — keep couch at -50000 Y, track target X/Z
-                    local voidPos = CFrame.new(tR.Position.X, -50000, tR.Position.Z)
-                    pcall(function() couchProp:PivotTo(voidPos) end)
-                    if statusLabel then statusLabel.Text = "Tracking voided target." end
-                end
-            else
-                -- Initial chase before sit — same walking logic
-                local predictedCF = tR.CFrame + (tR.AssemblyLinearVelocity * 0.175)
-                local isWalking = tHum.MoveDirection.Magnitude > 0.05
-
-                if isWalking then
-                    local chaseCF = predictedCF * CFrame.new(0, -2.5, -3)
-                    pcall(function() couchProp:PivotTo(chaseCF) end)
-                else
-                    local sitCF = CFrame.new(predictedCF.Position.X, predictedCF.Position.Y - 2.5, predictedCF.Position.Z)
-                    pcall(function() couchProp:PivotTo(sitCF) end)
                 end
             end
         end)
-    end,
-
-    stop = function()
-        if activeConnection then
-            activeConnection:Disconnect()
-            activeConnection = nil
-        end
-        for _, p in ipairs(trackedProps) do
-            pcall(function() p:Destroy() end)
-        end
-        trackedProps = {}
-        local sound = SoundService:FindFirstChild("AscensionSound")
-        if sound and sound.IsPlaying then sound:Stop() end
-        pcall(function()
-            local RE = ReplicatedStorage:FindFirstChild("RE")
-            if RE then RE["1Clea1rTool1s"]:FireServer("ClearAllProps") end
-        end)
-    end
-}
+    end)
+end
