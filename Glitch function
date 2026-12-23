@@ -1,9 +1,18 @@
 -- language: Luau, file: Glitch function.lua
+-- PropEditable_Request edition
+
 return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
     local RunService = game:GetService("RunService")
     if not target or activeTraps[target] then return end
     
+    local PROP_ENGINE = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PropEditable_Request")
     local BLACK_BOX = Vector3.new(1e12, 1e12, 0)
+    
+    local function setCF(prop, cf)
+        pcall(function()
+            PROP_ENGINE:InvokeServer("SetCurrentCFrame", prop, cf)
+        end)
+    end
     
     task.spawn(function()
         selectedName.Text = "Preparing Glitch..."
@@ -120,13 +129,13 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         selectedName.Text = "GLITCHING: " .. target.Name
                         selectedName.TextColor3 = Color3.fromRGB(200, 80, 80)
                     end
-                    pcall(function() couchProp:PivotTo(CFrame.new(BLACK_BOX)) end)
+                    task.spawn(function() setCF(couchProp, CFrame.new(BLACK_BOX)) end)
                 else
                     local isWalking = tHum.MoveDirection.Magnitude > 0.05
                     if isWalking then
-                        pcall(function() couchProp:PivotTo(tR.CFrame * CFrame.new(0, -2.5, -3)) end)
+                        task.spawn(function() setCF(couchProp, tR.CFrame * CFrame.new(0, -2.5, -3)) end)
                     else
-                        pcall(function() couchProp:PivotTo(CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
+                        task.spawn(function() setCF(couchProp, CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
                     end
                 end
             end
