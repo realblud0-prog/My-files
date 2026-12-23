@@ -1,7 +1,17 @@
 -- language: Luau, file: Swap function.lua
+-- PropEditable_Request edition
+
 return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CAT, LocalPlayer, ReplicatedStorage, getVisibleButton, forceClick)
     local RunService = game:GetService("RunService")
     if not target or activeTraps[target] then return end
+    
+    local PROP_ENGINE = ReplicatedStorage:WaitForChild("Remotes"):WaitForChild("PropEditable_Request")
+    
+    local function setCF(prop, cf)
+        pcall(function()
+            PROP_ENGINE:InvokeServer("SetCurrentCFrame", prop, cf)
+        end)
+    end
     
     task.spawn(function()
         selectedName.Text = "Preparing Swap..."
@@ -118,16 +128,16 @@ return function(target, selectedName, activeTraps, PROP_MENU, JAIL_PROP, JAIL_CA
                         local mySavedCF = myRoot.CFrame
                         local targetSavedCF = tR.CFrame
                         pcall(function() char:PivotTo(targetSavedCF) end)
-                        pcall(function() couchProp:PivotTo(CFrame.new(mySavedCF.Position)) end)
+                        task.spawn(function() setCF(couchProp, CFrame.new(mySavedCF.Position)) end)
                         selectedName.Text = "Swapped with " .. target.Name
                         selectedName.TextColor3 = Color3.fromRGB(110, 170, 140)
                     end
                 else
                     local isWalking = tHum.MoveDirection.Magnitude > 0.05
                     if isWalking then
-                        pcall(function() couchProp:PivotTo(tR.CFrame * CFrame.new(0, -2.5, -3)) end)
+                        task.spawn(function() setCF(couchProp, tR.CFrame * CFrame.new(0, -2.5, -3)) end)
                     else
-                        pcall(function() couchProp:PivotTo(CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
+                        task.spawn(function() setCF(couchProp, CFrame.new(tR.Position.X, tR.Position.Y - 2.5, tR.Position.Z)) end)
                     end
                 end
             end
